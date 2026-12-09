@@ -148,7 +148,8 @@ def test_task_decision_updates_status(server):
     assert state.store().list_tasks("example", "approved")[0]["id"] == task_id
 
 
-def test_providers_never_leak_keys_and_persist_env(server, monkeypatch):
+def test_providers_never_leak_keys_and_store_them_encrypted(server, monkeypatch):
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
     monkeypatch.setenv("GROQ_API_KEY", "gsk_secret_value")
     status, data = _call(server, "GET", "/api/providers")
     assert status == 200
@@ -162,7 +163,9 @@ def test_providers_never_leak_keys_and_persist_env(server, monkeypatch):
         server, "POST", "/api/providers", {"values": {"CEREBRAS_API_KEY": "csk_new"}}
     )
     assert status == 200 and data["ok"]
-    assert server.RequestHandlerClass.state.store().get_setting("CEREBRAS_API_KEY") == "csk_new"
+    store = server.RequestHandlerClass.state.store()
+    assert store.get_setting("CEREBRAS_API_KEY") == "csk_new"
+    assert store.secret_rows() == [{"key": "CEREBRAS_API_KEY", "encrypted": True, "empty": False}]
     assert "CEREBRAS_API_KEY" not in os.environ
     assert "csk_new" not in json.dumps(data)
     cerebras = next(p for p in data["providers"] if p["name"] == "cerebras")
@@ -175,7 +178,11 @@ def test_saved_key_survives_a_restart_and_env_still_wins(server, tmp_path, monke
     """The bug this whole layering exists to fix: a key saved from the page used
     to live only in os.environ and in a .env nobody read, so it vanished on the
     next start."""
-    _call(server, "POST", "/api/providers", {"values": {"MISTRAL_API_KEY": "sk_kept"}})
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
+    status, data = _call(
+        server, "POST", "/api/providers", {"values": {"MISTRAL_API_KEY": "sk_kept"}}
+    )
+    assert status == 200 and data["ok"]
     assert cfg.get("MISTRAL_API_KEY") == "sk_kept"
     cfg.invalidate()  # as if the process had just started again
     assert cfg.get("MISTRAL_API_KEY") == "sk_kept"

@@ -68,6 +68,15 @@ def test_provider_keys_refused_without_external_key(monkeypatch, tmp_path):
         assert store.secret_rows() == []
 
 
+def test_provider_keys_refused_without_cryptography(monkeypatch, tmp_path):
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
+    monkeypatch.setattr(secretbox, "available", lambda: False)
+    with Store(str(tmp_path / "data")) as store:
+        with pytest.raises(secretbox.StorageRefused, match="corparius\\[secrets\\]"):
+            store.set_setting("GROQ_API_KEY", "synthetic-credential")
+        assert store.secret_rows() == []
+
+
 def test_key_file_must_be_outside_data_and_wrong_key_never_reaches_provider(monkeypatch, tmp_path):
     data = tmp_path / "data"
     monkeypatch.delenv("CORP_SECRET_KEY", raising=False)

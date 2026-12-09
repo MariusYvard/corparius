@@ -71,7 +71,7 @@ corparius              # lance la console sur http://127.0.0.1:8600
 
 La commande `corparius` expose les mêmes sous-commandes que depuis les sources
 (`corparius run`, `corparius doctor`, `corparius plugin …`). Le mode mock reste
-le défaut : les deux seules dépendances installées sont `requests` et `PyYAML`.
+le défaut. Le paquet installe LangChain Core pour les chaînes d'inférence des agents.
 Le chiffrement au repos et le serveur MCP sont des extras optionnels :
 `pip install "corparius[secrets]"`, `pip install "corparius[mcp]"`.
 

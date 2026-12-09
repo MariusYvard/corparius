@@ -8,6 +8,8 @@ Le moteur Python est l’autorité pour l’exécution, les budgets et les permi
 
 Les agents produisent des livrables identifiables. Chaque exécution relie progressivement la configuration, les entrées réellement consommées et les résultats effectivement enregistrés. La validation humaine porte sur une action et ses paramètres précis. La provenance et l’état des résultats restent consultables après reprise.
 
+LangChain Core compose les messages et exécute les chaînes de génération des agents. Chaque chaîne appelle le routeur Corparius, qui choisit le fournisseur et applique ses reprises et replis. Le moteur conserve la validation des sorties JSON, la comptabilité des appels, les permissions et les approbations. Le traçage LangSmith est désactivé pour ces invocations.
+
 | Frontière | Responsabilité | Première extension |
 | --- | --- | --- |
 | Console et terminal | Présenter les mêmes résultats, décisions et suites possibles | Rendre le parcours initial vérifiable sur un cas fictif |

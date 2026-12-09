@@ -27,6 +27,8 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from .providers.chains import invoke_chat
+
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S | re.I)
 
 
@@ -210,7 +212,7 @@ def ask(
     last_raw, last_errors, source, usages = "", [], "", []
     for attempt in range(1, retries + 2):
         extra = {"images": images} if images and attempt == 1 else {}
-        res = router.generate(convo, difficulty, model=model, **extra)
+        res = invoke_chat(router, convo, difficulty, model=model, **extra)
         usages.append(res.usage)
         last_raw = res.text
         source = f"{res.provider}:{res.model}"

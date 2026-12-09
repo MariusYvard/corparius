@@ -52,8 +52,8 @@ winget install MariusYvard.corparius # Windows
   Docker image and the CI binary builds. Regenerate with:
 
   ```bash
-  pip install pip-tools
-  pip-compile --generate-hashes --strip-extras --output-file ../requirements.lock ../requirements.txt
+  uv pip compile --universal --python-version 3.12 --generate-hashes \
+    --output-file ../requirements.lock ../requirements.txt ../requirements-secrets.txt
   ```
 
 - The Docker base image is pinned by digest in `../Dockerfile`.

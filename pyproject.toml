@@ -21,15 +21,16 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Office/Business",
 ]
-# The whole runtime, on purpose: everything else is stdlib. The optionals below
-# stay optional so mock mode installs with two wheels and no compiler.
+# Runtime dependencies. The LangChain core provides message and chain primitives.
 dependencies = [
     "requests>=2.31",
     "PyYAML>=6.0",
+    "langchain-core>=1.7.4,<2",
+    "langsmith>=0.3.45,<1",  # explicitly disables tracing for private agent runs
 ]
 
 [project.optional-dependencies]
-secrets = ["cryptography>=42"]       # at-rest encryption, opt-in; see docs/securite.md
+secrets = ["cryptography>=42"]       # required to persist LLM keys; see docs/securite.md
 mcp = ["mcp>=1.0"]                    # the optional MCP server
 
 [project.scripts]

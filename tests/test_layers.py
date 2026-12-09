@@ -110,6 +110,7 @@ RANKS: dict[str, int] = {
     # 3 — providers. The folder is the point: rank 3 was seventeen hand-maintained
     # entries here, and is now derivable from the path.
     "providers/__init__": 3,
+    "providers/chains": 3,
     "providers/claudecli": 3,
     "providers/companyrepo": 3,
     "providers/deliverability": 3,

@@ -20,6 +20,7 @@ from .config.permissions import risk_of
 from .config.provider_table import split_target
 from .kernel import paths
 from .kernel.records import AgentRole, ToolResult, Trace
+from .providers.chains import invoke_chat
 from .roster import AgentSpec
 from .safety import BudgetExceeded, LoopGuard
 from .tools.registry import TOOLS
@@ -617,7 +618,8 @@ class Executor:
                 log.warning("[%s] loop stop: semantic stutter", spec.role.value)
                 return None, True
         elif tool.needs_draft:
-            res = self.router.generate(
+            res = invoke_chat(
+                self.router,
                 _messages(spec, ctx, tool),
                 difficulty=spec.difficulty,
                 model=spec.model,

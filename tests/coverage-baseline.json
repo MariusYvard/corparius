@@ -84,6 +84,7 @@
   "corparius/plugins.py": 82.8,
   "corparius/providers/__init__.py": 100.0,
   "corparius/providers/apprunner.py": 87.7,
+  "corparius/providers/chains.py": 100.0,
   "corparius/providers/claudecli.py": 82.0,
   "corparius/providers/companyrepo.py": 72.9,
   "corparius/providers/deliverability.py": 88.5,

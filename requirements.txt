@@ -1,5 +1,7 @@
 requests>=2.31
 PyYAML>=6.0
+langchain-core>=1.7.4,<2
+langsmith>=0.3.45,<1
 
 # Optional cloud fallback provider (only needed if CORP_CLOUD_ENABLED=true).
 # The Anthropic API is called over plain HTTP via requests, so this SDK is
@@ -7,5 +9,4 @@ PyYAML>=6.0
 # anthropic>=0.39
 
 # Dev/test dependencies live in requirements-dev.txt.
-# Encrypting secrets at rest is opt-in and adds one dependency; see
-# requirements-secrets.txt and docs/securite.md.
+# Storing LLM API keys requires the encryption extra; see docs/securite.md.

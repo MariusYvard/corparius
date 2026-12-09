@@ -9,6 +9,7 @@ from typing import TypedDict
 
 from .. import documents, structured
 from ..kernel.records import LLMResult
+from ..providers.chains import invoke_chat
 from ..providers.llm import UNREACHABLE, HybridRouter
 from ..store import jobs
 from .errors import Refused
@@ -62,8 +63,8 @@ def generate(settings, source: dict, lang: str) -> LLMResult:
         },
         {"role": "user", "content": json.dumps({"document": source}, ensure_ascii=False)},
     ]
-    return HybridRouter(settings).generate(
-        messages, model=f"local:{settings.local_model}", max_tokens=650
+    return invoke_chat(
+        HybridRouter(settings), messages, model=f"local:{settings.local_model}", max_tokens=650
     )
 
 

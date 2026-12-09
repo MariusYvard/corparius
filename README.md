@@ -18,8 +18,9 @@
 
 Describe a business in plain language. corparius runs it as ten scheduled agents
 (a CEO and nine operational roles) that pursue one signal, revenue, behind a budget
-and a loop firewall. **Everything stays on your machine**: the config, the state,
-and the models. Cloud LLMs are an opt-in escalation, never a requirement.
+and a loop firewall. The configuration, state and simulation run locally. Local
+models also run on your machine. If you enable a cloud model, requests send the
+selected task context to that provider.
 
 > **Working MVP.** The orchestrator, the firewall, the approval gate, the console
 > and the ten-agent roster run end to end against a deterministic mock LLM: a full
@@ -41,6 +42,14 @@ and the models. Cloud LLMs are an opt-in escalation, never a requirement.
 [Support](#support) ·
 [Contributing](#contributing) ·
 [License](#license)
+
+## Engineering walkthrough
+
+The [complaint workflow walkthrough](docs/showcase.md) follows a fictional case
+from a versioned source to an approved reply and simulated delivery. Lose the
+recipient's acknowledgement on purpose, reload, recover the delivery and verify
+the exported execution journal. It runs offline from a checkout with the
+Svelte console built.
 
 ## Quick start
 

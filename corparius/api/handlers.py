@@ -209,6 +209,50 @@ def v1_practice_post(ctx):
     return 200, {"ok": True, **updated}
 
 
+def v1_showcase(ctx):
+    from ..app import showcase
+
+    run_id = str(ctx.query.get("id", ""))
+    if not run_id:
+        return 200, {"ok": True, "run": None}
+    try:
+        run = showcase.read(ctx.store(), run_id)
+    except app_errors.Refused as exc:
+        return contracts.refuse(404, contracts.INVALID, str(exc))
+    return 200, {"ok": True, "run": run, "trace_valid": showcase.trace_valid(run)}
+
+
+def v1_showcase_post(ctx):
+    from ..app import showcase
+
+    action = ctx.body.get("action")
+    try:
+        if action == "start":
+            run = showcase.start(ctx.store(), str(ctx.body.get("lang", "en")), ctx.idempotency_key)
+            status = 200
+        else:
+            run_id, version = ctx.body.get("id"), ctx.body.get("version")
+            if not isinstance(run_id, str) or type(version) is not int:
+                return contracts.refuse(400, contracts.INVALID, "run and checkpoint required")
+            status = 200
+            if action in ("approve", "reject"):
+                sha = str(ctx.body.get("draft_sha256", ""))
+                run = showcase.review(ctx.store(), run_id, version, action, sha)
+            elif action in ("deliver", "interrupt"):
+                run = showcase.deliver(
+                    ctx.store(), run_id, version, acknowledge=action == "deliver"
+                )
+                if run and run["stage"] == "pending":
+                    status = 202
+            else:
+                return contracts.refuse(400, contracts.INVALID, "unknown demonstration action")
+    except app_errors.Refused as exc:
+        return contracts.refuse(400, contracts.INVALID, str(exc))
+    if run is None:
+        return contracts.refuse(409, contracts.CONFLICT, "the demonstration checkpoint has changed")
+    return status, {"ok": True, "run": run, "trace_valid": showcase.trace_valid(run)}
+
+
 def v1_evaluation(ctx):
     from ..app import evaluation
 

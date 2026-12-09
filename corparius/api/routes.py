@@ -32,6 +32,8 @@ ROUTES: tuple[Route, ...] = (
     Route("GET", "/api/v1/activity", handlers.v1_activity, needs_slug=True),
     Route("GET", "/api/v1/practice", handlers.v1_practice),
     Route("POST", "/api/v1/practice", handlers.v1_practice_post),
+    Route("GET", "/api/v1/showcase", handlers.v1_showcase),
+    Route("POST", "/api/v1/showcase", handlers.v1_showcase_post),
     Route("GET", "/api/v1/evaluation", handlers.v1_evaluation),
     Route("POST", "/api/v1/evaluation", handlers.v1_evaluation_post),
     Route("GET", "/api/v1/companies", handlers.v1_companies),

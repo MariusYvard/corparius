@@ -25,6 +25,7 @@
   import Practice from "./Practice.svelte";
   import Providers from "./Providers.svelte";
   import Settings from "./Settings.svelte";
+  import Showcase from "./Showcase.svelte";
   import { get, post, Refused } from "./api.js";
   import { LANGUAGES, load, translator } from "./i18n.js";
   import { loadTheme } from "./theme.js";
@@ -51,6 +52,15 @@
   let tokenRequired = $state(false);
   let failure = $state(null);
   let practiceOpen = $state(new URLSearchParams(location.search).get("practice") === "1");
+  let showcaseId = $state(new URLSearchParams(location.search).get("showcase") || "");
+
+  function showShowcase(id) {
+    showcaseId = id;
+    const url = new URL(location.href);
+    if (id) url.searchParams.set("showcase", id);
+    else url.searchParams.delete("showcase");
+    history.replaceState(history.state, "", url);
+  }
 
   function showPractice(open) {
     practiceOpen = open;
@@ -309,7 +319,7 @@
   </form>
 </dialog>
 
-{#if meta && meta.api_version === SPEAKS && company && !practiceOpen && !(tokenRequired && !token) && failure?.code !== "unauthenticated"}
+{#if meta && meta.api_version === SPEAKS && company && !practiceOpen && !showcaseId && !(tokenRequired && !token) && failure?.code !== "unauthenticated"}
   <!-- `role="tablist"` on a `div`, not on the `<nav>` it started as: `nav` already carries an
        implicit `navigation` role and Svelte's a11y pass says so. Full pattern rather than half of
        it — `aria-controls` and a `tabpanel` — because tabs a screen reader cannot follow are
@@ -377,11 +387,14 @@
     </p>
   {:else if !meta}
     <p class="muted">{t("docs.reading")}</p>
+  {:else if showcaseId}
+    <Showcase {token} {t} {lang} runId={showcaseId} onRun={showShowcase} close={() => showShowcase("")} />
   {:else if practiceOpen}
     <Practice {token} {t} close={() => showPractice(false)} />
   {:else if !company}
     <p class="muted">{t("wiz.title")}</p>
     <button class="primary" onclick={() => showPractice(true)}>{t("practice.open")}</button>
+    <button onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
   {:else}
     <!-- The heading is `shown`, the panels are `built`. Only one is ever visible; the others keep
          their scroll position, their open rows and their filter text, which is the second half of
@@ -395,6 +408,7 @@
       <p class="desc">{t("sub." + shown.id)}</p>
       {#if shown.id === "overview"}
         <button class="quiet" onclick={() => showPractice(true)}>{t("practice.open")}</button>
+        <button class="quiet" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
       {/if}
     </header>
     {#each TABS as entry (entry.id)}

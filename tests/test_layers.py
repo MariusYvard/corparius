@@ -217,6 +217,7 @@ RANKS: dict[str, int] = {
     "app/skills": 5,
     "app/onboarding": 5,
     "app/practice": 5,
+    "app/showcase": 5,
     "app/processes": 5,
     "app/overview": 5,
     "app/support": 5,

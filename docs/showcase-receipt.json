@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "4f2ca8d93b2e287c",
+  "source": {
+    "id": "parcel-complaint-v1",
+    "language": "fr",
+    "text": "Le colis A-104 a été livré le 8 juin. La cliente signale un article manquant."
+  },
+  "source_sha256": "a427e60f5f8981ac9fdebc3abe290541e6177eb2d56180faf3e5e868f52d81b1",
+  "draft": "Nous avons bien reçu votre signalement concernant le colis A-104, livré le 8 juin. Nous allons vérifier le contenu expédié et vous tiendrons informée.",
+  "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+  "version": 3,
+  "stage": "delivered",
+  "trace": [
+    {
+      "sequence": 1,
+      "kind": "case_pinned",
+      "timestamp": 1796834580.7784655,
+      "previous": null,
+      "data": {
+        "source_sha256": "a427e60f5f8981ac9fdebc3abe290541e6177eb2d56180faf3e5e868f52d81b1"
+      },
+      "sha256": "fe1de8f26bf1d8938352cf46ec981ff518bed9404fb1a22e490bcf7b4c52d952"
+    },
+    {
+      "sequence": 2,
+      "kind": "draft_validated",
+      "timestamp": 1796834580.778482,
+      "previous": "fe1de8f26bf1d8938352cf46ec981ff518bed9404fb1a22e490bcf7b4c52d952",
+      "data": {
+        "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+        "provider": "fixture:parcel-complaint-v1"
+      },
+      "sha256": "7f09355d97cc2f943648e126b84a2365fe72e0cc366b903b12e5dc8ba5c3b509"
+    },
+    {
+      "sequence": 3,
+      "kind": "approved",
+      "timestamp": 1796834580.8883245,
+      "previous": "7f09355d97cc2f943648e126b84a2365fe72e0cc366b903b12e5dc8ba5c3b509",
+      "data": {
+        "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156"
+      },
+      "sha256": "8b7de2f75ca54c70e5729a1de364b972a899f4c7f54064ba10f1078ac10e8500"
+    },
+    {
+      "sequence": 4,
+      "kind": "delivery_queued",
+      "timestamp": 1796834580.888361,
+      "previous": "8b7de2f75ca54c70e5729a1de364b972a899f4c7f54064ba10f1078ac10e8500",
+      "data": {
+        "effect_key": "showcase_delivery:4f2ca8d93b2e287c:5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156"
+      },
+      "sha256": "92a299288422e99ce79502758cc942f8927d59928d6e03c442b1dc5bd034c6d9"
+    },
+    {
+      "sequence": 5,
+      "kind": "delivery_recovered",
+      "timestamp": 1796834581.2032366,
+      "previous": "92a299288422e99ce79502758cc942f8927d59928d6e03c442b1dc5bd034c6d9",
+      "data": {
+        "effect_key": "showcase_delivery:4f2ca8d93b2e287c:5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+        "accepted_at": 1796834580.9461942,
+        "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+        "simulated": true
+      },
+      "sha256": "48f9aa6ed5dfed7f4039201f836b2ba1de1cdd62912de1c19650fafe702cbcb8"
+    }
+  ],
+  "trace_head": "48f9aa6ed5dfed7f4039201f836b2ba1de1cdd62912de1c19650fafe702cbcb8",
+  "intent": {
+    "key": "showcase_delivery:4f2ca8d93b2e287c:5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+    "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156"
+  },
+  "delivery": {
+    "effect_key": "showcase_delivery:4f2ca8d93b2e287c:5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+    "accepted_at": 1796834580.9461942,
+    "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+    "simulated": true
+  },
+  "recipient_receipt": {
+    "effect_key": "showcase_delivery:4f2ca8d93b2e287c:5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+    "accepted_at": 1796834580.9461942,
+    "draft_sha256": "5308738aa57e6085df51c2b467fbc4a25d54c5c27bd0257d88694fce9d1da156",
+    "simulated": true
+  }
+}

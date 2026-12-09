@@ -68,12 +68,32 @@ def smoke(port: int, previous_run: str = "") -> dict:
     assert flow["handoff"]["source"]["sha256"] == brief["source"]["sha256"]
     report = api("evaluation", {"mode": "fixture"})["report"]
     assert report["status"] == "passed" and report["provider"] is None
+
+    demo = api("showcase", {"action": "start", "lang": "en"})["run"]
+    approved = api(
+        "showcase",
+        {
+            "id": demo["id"],
+            "version": demo["version"],
+            "action": "approve",
+            "draft_sha256": demo["draft_sha256"],
+        },
+    )["run"]
+    checkpoint = {"id": approved["id"], "version": approved["version"]}
+    pending = api("showcase", {**checkpoint, "action": "interrupt"})["run"]
+    assert pending["stage"] == "pending" and pending["recipient_receipt"]["simulated"]
+    restored = api(f"showcase?id={demo['id']}")
+    assert restored["run"] == pending and restored["trace_valid"]
+    resumed = api("showcase", {**checkpoint, "action": "deliver"})
+    assert resumed["trace_valid"] and resumed["run"]["stage"] == "delivered"
+    assert resumed["run"]["delivery"] == pending["recipient_receipt"]
     return {
         "company": company,
         "practice": practice["stage"],
         "brief": brief["id"],
         "process": flow["id"],
         "evaluation": report["id"],
+        "showcase": demo["id"],
         "previous_run": previous_run or None,
     }
 

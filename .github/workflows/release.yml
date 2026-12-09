@@ -149,11 +149,8 @@ jobs:
         include:
           - os: windows-latest
             asset: corparius-windows-x64.exe
-          # Kept on macos-14 rather than a newer image: PyInstaller stamps the
-          # runner's macOS as the minimum, and a binary built on an older one
-          # runs on newer ones, never the reverse. Deprecated but alive; when it
-          # goes, moving up raises the floor for every Apple Silicon user.
-          - os: macos-14          # Apple Silicon
+          # macOS 15 is the oldest hosted Apple Silicon image supported by GitHub.
+          - os: macos-15          # Apple Silicon
             asset: corparius-macos-arm64.zip
           # macos-13 was the Intel image and GitHub has retired it: the job did
           # not fail, it queued for a runner that no longer exists and held the
@@ -197,7 +194,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = "Windows" ]; then BIN="dist/corparius.exe"; else BIN="dist/corparius"; fi
+          case "$RUNNER_OS" in
+            Windows) BIN="dist/corparius.exe" ;;
+            macOS) BIN="dist/corparius.app/Contents/MacOS/corparius" ;;
+            *) BIN="dist/corparius" ;;
+          esac
           "./$BIN" --no-browser &
           pid=$!
           ok=""

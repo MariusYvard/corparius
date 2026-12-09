@@ -74,7 +74,7 @@ python packaging/smoke_distribution.py --port 8600
 
 Pour une mise à niveau, partir d’un profil créé par le paquet précédent et fournir l’identifiant d’une exécution avec `--previous-run`. Le script vérifie sa présence avant de jouer les nouveaux parcours. Les contrôles CI réutilisent ce script pour le paquet Python, les binaires autonomes et l’image Docker.
 
-Le 9 décembre 2026, la recette a réussi sur Windows et Ubuntu WSL, à partir du paquet Python et des binaires autonomes. Chaque essai a retrouvé un run créé avec le paquet précédent du chantier. La construction Docker locale a été bloquée par l’obligation de connexion à l’organisation. macOS reste à qualifier sur son runner. Sur ce poste, le contrôle du modèle local a signalé Ollama indisponible.
+Le 9 décembre 2026, la recette a réussi sur Windows et Ubuntu WSL, à partir du paquet Python et des binaires autonomes. Chaque essai a retrouvé un run créé avec le paquet précédent du chantier. GitHub Actions teste également l’image Docker et le lancement de l’application autonome sur macOS 15, sur Apple Silicon et Intel. Sur ce poste, le contrôle du modèle local a signalé Ollama indisponible.
 
 ### Contrôles de la console et du moteur
 

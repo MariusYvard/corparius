@@ -62,7 +62,10 @@ def publishable_job(job: dict) -> dict:
     every function in it is an endpoint, and `tests/test_route_table.py` caught this one on sight
     exactly as it caught `for_company`.
     """
-    return {k: v for k, v in job.items() if k not in _PRIVATE_JOB_FIELDS}
+    public = {k: v for k, v in job.items() if k not in _PRIVATE_JOB_FIELDS}
+    if job["kind"] == app_runs.KIND:
+        public["receipt"] = app_runs.receipt(job)
+    return public
 
 
 def for_company(slug: str):
@@ -366,29 +369,19 @@ def start_run(
     # The first version checked the guard first, so a phone retrying the request it had just made
     # was told "a run is already in progress" — by its own run. Exactly the situation the key
     # exists to make harmless, answered with the error it exists to prevent. Found by the test.
-    if key:
-        seen = store.job_for_key(key)
-        if seen:
-            return 200, {"ok": True, "job": seen["id"], "created": False, **run_view(ui, slug)}
-    already = store.running_job(app_runs.KIND, slug)
-    if already:
+    started = app_runs.reserve(store, slug, ticks, loop, key)
+    job_id = started["id"]
+    if started.get("blocked"):
         return 409, {
             "ok": False,
             "error": "a run is already in progress",
-            "job": already["id"],
+            "job": job_id,
         }
-    started = store.start_job(
-        app_runs.KIND,
-        slug,
-        idempotency_key=key,
-        progress="starting",
-        params={"ticks": int(ticks), "loop": bool(loop)},
-    )
-    job_id = started["id"]
     if not started["created"]:
-        # Two requests carrying one key arrived close enough together to race past the read above.
-        # The unique index is what actually decides, and this is the loser being told so.
-        return 200, {"ok": True, "job": job_id, "created": False, **run_view(ui, slug)}
+        seen = store.job(job_id)
+        if seen is None or seen["kind"] != app_runs.KIND or seen["company"] != slug:
+            return 409, {"ok": False, "error": "the request identifier is already in use"}
+        return 200, {"ok": True, "created": False, **app_runs.job_view(seen)}
     stop = threading.Event()
     with ui.lock:
         ui.runs[slug] = {"job": job_id, "stop": stop}
@@ -419,7 +412,8 @@ def start_run(
             )
         finally:
             with ui.lock:
-                ui.runs.pop(slug, None)
+                if ui.runs.get(slug, {}).get("job") == job_id:
+                    ui.runs.pop(slug, None)
 
     threading.Thread(target=_worker, daemon=True, name=f"corparius-run-{slug}").start()
     return 200, {"ok": True, "running": True, "loop": loop, "job": job_id, "created": True}
@@ -442,7 +436,7 @@ def stop_run(ui: UiState, slug: str) -> tuple[int, dict]:
     store.set_job_progress(job["id"], "stopping")
     held = ui.runs.get(slug) or {}
     stop = held.get("stop")
-    if stop is not None:
+    if stop is not None and held.get("job") == job["id"]:
         stop.set()
     return 200, {"ok": True, "stopping": True, "job": job["id"]}
 

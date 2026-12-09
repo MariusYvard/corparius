@@ -422,6 +422,7 @@ def test_a_spent_budget_ends_the_day_instead_of_filling_it_with_refusals(home):
         store.close()
 
     assert done["ticks_run"] < 24, "the day carried on after it could not afford anything"
+    assert done["end_reason"] == "token_budget"
     refusals = [r for r in actions if "budget stop" in str(r.get("output", "")).lower()]
     assert not refusals, f"{len(refusals)} refusals were logged instead of stopping"
     assert any(r.get("tool") == "budget_spent" for r in actions), "it stopped without saying so"

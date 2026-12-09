@@ -38,6 +38,7 @@ from ..app import mail as app_mail
 from ..app import memory as app_memory
 from ..app import meta as app_meta
 from ..app import overview as app_overview
+from ..app import runs as app_runs
 from ..app import setup as app_setup
 from ..app import skills as app_skills
 from ..app import tasks as app_tasks
@@ -189,6 +190,42 @@ def v1_activity(ctx):
     return 200, {"ok": True, **app_overview.activity(ctx.store(), ctx.slug)}
 
 
+def v1_practice(ctx):
+    from ..app import practice
+
+    return 200, {"ok": True, **practice.view(ctx.store())}
+
+
+def v1_practice_post(ctx):
+    from ..app import practice
+
+    action = ctx.body.get("action")
+    version = ctx.body.get("version")
+    if not isinstance(action, str) or type(version) is not int:
+        return contracts.refuse(400, contracts.INVALID, "action and checkpoint version required")
+    updated = practice.advance(ctx.store(), action, version)
+    if updated is None:
+        return contracts.refuse(409, contracts.CONFLICT, "the practice checkpoint has changed")
+    return 200, {"ok": True, **updated}
+
+
+def v1_evaluation(ctx):
+    from ..app import evaluation
+
+    return 200, {"ok": True, "reports": evaluation.recent(ctx.store())}
+
+
+def v1_evaluation_post(ctx):
+    from ..app import evaluation
+
+    mode = str(ctx.body.get("mode", "fixture"))
+    try:
+        report = evaluation.run(ctx.store(), state.fresh_settings(), mode)
+    except app_errors.Refused as exc:
+        return contracts.refuse(400, contracts.INVALID, str(exc))
+    return 200, {"ok": True, "report": report}
+
+
 def v1_companies(ctx):
     """Which companies exist here. The first thing a client asks after `meta`.
 
@@ -228,7 +265,8 @@ def v1_approvals_post(ctx):
     if not approval_id:
         return contracts.refuse(400, contracts.INVALID, "an approval id is required", field="id")
     store = ctx.store()
-    owner = str((store.get_approval(approval_id) or {}).get("company", ""))
+    approval = store.get_approval(approval_id)
+    owner = str((approval or {}).get("company", ""))
     try:
         done = app_approvals.decide(
             store,
@@ -242,6 +280,10 @@ def v1_approvals_post(ctx):
     except app_errors.Refused as exc:
         return contracts.refuse(400, contracts.INVALID, str(exc), field="decision")
     if not done["found"]:
+        if approval is not None:
+            return contracts.refuse(
+                409, contracts.CONFLICT, "the approval has already been decided"
+            )
         return contracts.refuse(404, contracts.NOT_FOUND, "no such approval", id=approval_id)
     return 200, {"ok": True, **done}
 
@@ -421,6 +463,72 @@ def v1_document_text(ctx):
     if doc is None:
         return contracts.refuse(404, contracts.NOT_FOUND, "no such document", path=path)
     return 200, {"ok": True, "path": doc.label, **doc.as_dict(), "text": doc.text}
+
+
+def v1_deliverables(ctx):
+    from ..app import deliverables
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    return 200, {"ok": True, "deliverables": deliverables.recent(ctx.store(), ctx.slug)}
+
+
+def v1_deliverables_post(ctx):
+    from ..app import deliverables
+    from ..app.errors import Refused
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    path = ctx.body.get("path")
+    if not isinstance(path, str) or not path:
+        return contracts.refuse(400, contracts.INVALID, "a document path is required")
+    try:
+        artifact = deliverables.produce(
+            ctx.store(),
+            state.fresh_settings(),
+            ctx.slug,
+            path,
+            lang=ctx.lang,
+            key=ctx.idempotency_key,
+        )
+    except Refused as exc:
+        return contracts.refuse(400, contracts.INVALID, str(exc))
+    return 200, {"ok": True, "deliverable": artifact}
+
+
+def v1_processes(ctx):
+    from ..app import processes
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    return 200, {"ok": True, "processes": processes.recent(ctx.store(), ctx.slug)}
+
+
+def v1_processes_post(ctx):
+    from ..app import processes
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    action, record_id = ctx.body.get("action"), ctx.body.get("id")
+    if not isinstance(action, str) or not isinstance(record_id, str) or not record_id:
+        return contracts.refuse(400, contracts.INVALID, "action and record id required")
+    try:
+        if action == "start":
+            result = processes.start(ctx.store(), ctx.slug, record_id)
+        else:
+            version = ctx.body.get("version")
+            if type(version) is not int:
+                return contracts.refuse(400, contracts.INVALID, "checkpoint version required")
+            result = processes.advance(ctx.store(), ctx.slug, record_id, version, action)
+    except app_errors.Refused as exc:
+        return contracts.refuse(400, contracts.INVALID, str(exc))
+    if result is None:
+        return contracts.refuse(409, contracts.CONFLICT, "the process checkpoint has changed")
+    return 200, {"ok": True, "process": result}
 
 
 def v1_documents_post(ctx):
@@ -1100,7 +1208,8 @@ def v1_jobs(ctx):
     return 200, {
         "ok": True,
         "jobs": [
-            adapters.publishable_job(j) for j in ctx.store().list_jobs(company=ctx.slug, limit=20)
+            adapters.publishable_job(j)
+            for j in ctx.store().list_jobs(company=ctx.slug, kind=app_runs.KIND, limit=20)
         ],
     }
 
@@ -1112,12 +1221,17 @@ def v1_runs_post(ctx):
     connection gets the same job back with `created: false`, so a client that never saw the first
     answer cannot start a second run by asking again.
     """
-    ticks = max(1, min(int(ctx.body.get("ticks", 6)), 48))
+    ticks, loop = ctx.body.get("ticks", 6), ctx.body.get("loop", False)
+    if type(ticks) is not int or type(loop) is not bool:
+        return contracts.refuse(
+            400, contracts.INVALID, "ticks must be an integer and loop a boolean"
+        )
+    ticks = max(1, min(ticks, 48))
     status, payload = adapters.start_run(
         ctx.state,
         ctx.slug,
         ticks,
-        loop=bool(ctx.body.get("loop")),
+        loop=loop,
         lang=ctx.lang,
         key=ctx.idempotency_key,
     )

@@ -92,7 +92,17 @@ class ApprovalsMixin(Connected):
     @_locked
     def set_approval_status(self, approval_id, status, note="") -> bool:
         cur = self.db.execute(
-            "UPDATE approvals SET status=?, note=? WHERE id=?", (status, note, approval_id)
+            "UPDATE approvals SET status=?, note=? WHERE id=? AND status='pending'",
+            (status, note, approval_id),
+        )
+        self.db.commit()
+        return cur.rowcount > 0
+
+    @_locked
+    def consume_approval(self, approval_id: str) -> bool:
+        cur = self.db.execute(
+            "UPDATE approvals SET status='consumed' WHERE id=? AND status='approved'",
+            (approval_id,),
         )
         self.db.commit()
         return cur.rowcount > 0

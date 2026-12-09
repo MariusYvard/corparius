@@ -753,6 +753,10 @@
   </section>
 {/if}
 
+{#await import("./Evaluation.svelte") then module}
+  <module.default {active} {token} {t} />
+{/await}
+
 <style>
   /* The per-provider counts as a measured row rather than a wrapping line of pills: nine of them read
      as a table of measurements, which is what they are, and the ragged second row a chip cloud

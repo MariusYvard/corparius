@@ -27,6 +27,7 @@ perfectly.
 """
 
 import pathlib
+from urllib.parse import quote
 
 import pytest
 
@@ -42,6 +43,7 @@ PAGE = (
     "<style>body{background:#0b1020;color:#eef;font:16px system-ui;margin:0;padding:40px}"
     "h1{font-size:48px;margin:0}</style><h1>Vigil</h1><p>Un check-in vocal de 90 secondes.</p>"
 )
+PAGE_URL = "data:text/html;charset=utf-8," + quote(PAGE)
 
 
 @pytest.fixture
@@ -109,13 +111,33 @@ def test_a_page_becomes_a_picture_of_that_page(clean, tmp_path):
     """The whole feature, once. A data URI rather than a file so this asserts the rendering and not
     the path handling, which has its own test below."""
     out = tmp_path / "shot.png"
-    result = screenshot.capture("data:text/html," + PAGE, out, width=1280, height=800)
+    result = screenshot.capture(PAGE_URL, out, width=1280, height=800)
 
     assert result["ok"] is True, result["error"]
     assert _png_size(out) == (1280, 800)
     # A rendered page is tens of kilobytes; a blank one is a few hundred bytes. The threshold is
     # loose on purpose — this is asserting "something was drawn", not a byte count.
     assert out.stat().st_size > 2000, "the browser produced a blank image"
+
+
+def test_each_capture_uses_a_fresh_browser_profile(clean, tmp_path, monkeypatch):
+    profiles = []
+
+    def fake_run(cmd, *, timeout):
+        profile_arg = next(arg for arg in cmd if arg.startswith("--user-data-dir="))
+        profile = pathlib.Path(profile_arg.split("=", 1)[1])
+        assert profile.is_dir()
+        profiles.append(profile)
+        out_arg = next(arg for arg in cmd if arg.startswith("--screenshot="))
+        pathlib.Path(out_arg.split("=", 1)[1]).write_bytes(b"image")
+
+    monkeypatch.setattr(screenshot, "browser", lambda: "chromium")
+    monkeypatch.setattr(screenshot.proc, "run", fake_run)
+    for i in range(2):
+        assert screenshot.capture("about:blank", tmp_path / f"capture-{i}.png")["ok"]
+
+    assert profiles[0] != profiles[1]
+    assert not any(profile.exists() for profile in profiles)
 
 
 @needs_browser
@@ -138,7 +160,7 @@ def test_a_stale_picture_is_never_reported_as_this_run_s(clean, tmp_path):
     as a success."""
     out = tmp_path / "shot.png"
     out.write_bytes(b"an old picture from a previous run")
-    screenshot.capture("data:text/html," + PAGE, out)
+    screenshot.capture(PAGE_URL, out)
     assert b"an old picture" not in out.read_bytes()
 
 
@@ -158,25 +180,20 @@ def test_several_pages_are_bounded_and_the_bound_is_said(clean, tmp_path, caplog
     assert any("past the limit" in r.message for r in caplog.records)
 
 
-@needs_browser
-def test_a_page_that_is_not_there_renders_the_browser_s_own_error_page(clean, tmp_path):
-    """The limit of what this can know, asserted rather than wished away.
+@pytest.mark.parametrize("as_uri", [False, True])
+def test_a_missing_local_page_is_reported_without_capturing_an_error_page(
+    clean, tmp_path, monkeypatch, as_uri
+):
+    def unexpected_browser(*args, **kwargs):
+        pytest.fail("the browser was started for a missing page")
 
-    A missing file does not make Chromium fail: it renders *its* page about the missing file, and
-    `capture` reports success because a picture was genuinely produced. So `ok` means "the browser
-    drew something", not "the browser drew your site", and nothing here can tell the two apart —
-    detecting an error page would mean matching browser chrome text in whatever language the machine
-    is set to, which is the kind of guess that goes wrong quietly.
-
-    Acceptable because of who calls it: `capture_all` is given paths that `_site_pages_for` just
-    globbed off disk, so "the file is not there" is not an input this can receive in the product. A
-    caller that could pass an arbitrary URL would need its own check.
-    """
-    result = screenshot.capture(
-        "file:///definitely/not/here.html", tmp_path / "missing.png", timeout=20
-    )
-    assert result["ok"] is True, result["error"]
-    assert (tmp_path / "missing.png").stat().st_size > 0
+    monkeypatch.setattr(screenshot, "browser", lambda: "chromium")
+    monkeypatch.setattr(screenshot.proc, "run", unexpected_browser)
+    page = tmp_path / "missing.html"
+    out = tmp_path / "missing.png"
+    result = screenshot.capture(page.as_uri() if as_uri else str(page), out)
+    assert result == {"ok": False, "path": "", "error": "the local page does not exist"}
+    assert not out.exists()
 
 
 @needs_browser

@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
+from pathlib import Path
 
 from ..kernel import crypto
 
@@ -58,7 +59,8 @@ def read(data_path: str, passphrase: str) -> dict[str, str]:
                 _cache = {}
                 return _cache
             try:
-                _conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+                uri = Path(path).resolve().as_uri()
+                _conn = sqlite3.connect(f"{uri}?mode=ro", uri=True, check_same_thread=False)
             except sqlite3.Error:
                 _cache = {}
                 return _cache

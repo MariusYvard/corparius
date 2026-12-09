@@ -22,6 +22,7 @@
   import Operations from "./Operations.svelte";
   import Plugins from "./Plugins.svelte";
   import Overview from "./Overview.svelte";
+  import Practice from "./Practice.svelte";
   import Providers from "./Providers.svelte";
   import Settings from "./Settings.svelte";
   import { get, post, Refused } from "./api.js";
@@ -49,6 +50,15 @@
   let token = $state(localStorage.getItem("corparius-token") || "");
   let tokenRequired = $state(false);
   let failure = $state(null);
+  let practiceOpen = $state(new URLSearchParams(location.search).get("practice") === "1");
+
+  function showPractice(open) {
+    practiceOpen = open;
+    const url = new URL(location.href);
+    if (open) url.searchParams.set("practice", "1");
+    else url.searchParams.delete("practice");
+    history.replaceState(history.state, "", url);
+  }
 
   // Making a company, from the header that switches between them. There was no way to do it from
   // this console at all: the picker listed what existed and stopped there, so the answer to "start a
@@ -299,7 +309,7 @@
   </form>
 </dialog>
 
-{#if meta && meta.api_version === SPEAKS && company && !(tokenRequired && !token) && failure?.code !== "unauthenticated"}
+{#if meta && meta.api_version === SPEAKS && company && !practiceOpen && !(tokenRequired && !token) && failure?.code !== "unauthenticated"}
   <!-- `role="tablist"` on a `div`, not on the `<nav>` it started as: `nav` already carries an
        implicit `navigation` role and Svelte's a11y pass says so. Full pattern rather than half of
        it — `aria-controls` and a `tabpanel` — because tabs a screen reader cannot follow are
@@ -367,8 +377,11 @@
     </p>
   {:else if !meta}
     <p class="muted">{t("docs.reading")}</p>
+  {:else if practiceOpen}
+    <Practice {token} {t} close={() => showPractice(false)} />
   {:else if !company}
     <p class="muted">{t("wiz.title")}</p>
+    <button class="primary" onclick={() => showPractice(true)}>{t("practice.open")}</button>
   {:else}
     <!-- The heading is `shown`, the panels are `built`. Only one is ever visible; the others keep
          their scroll position, their open rows and their filter text, which is the second half of
@@ -380,6 +393,9 @@
     <header class="page-head">
       <h1>{t("nav." + shown.id)}</h1>
       <p class="desc">{t("sub." + shown.id)}</p>
+      {#if shown.id === "overview"}
+        <button class="quiet" onclick={() => showPractice(true)}>{t("practice.open")}</button>
+      {/if}
     </header>
     {#each TABS as entry (entry.id)}
       {#if built.includes(entry.id)}
@@ -397,13 +413,15 @@
                Overview reads it; the others ignore an extra prop.
                `active` is the half that lets a panel survive being left: it says whether this is the
                tab in front of the operator, and every poller in here is torn down when it is not. -->
-          <entry.component
-            {lang}
-            {company}
-            {token}
-            active={entry.id === tab}
-            onTab={pickTab}
-          />
+          {#key company}
+            <entry.component
+              {lang}
+              {company}
+              {token}
+              active={entry.id === tab}
+              onTab={pickTab}
+            />
+          {/key}
         </div>
       {/if}
     {/each}

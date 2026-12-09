@@ -313,8 +313,12 @@ class Runtime:
         ran = 0
         frozen = False
         stopped = False
+        models_used: set[str] = set()
+        tokens_used = 0
+        end_reason = "completed"
         last = {"mode": CircuitBreaker.NORMAL, "budget_used": 0, "frozen": False}
         while True:
+            end_reason = "completed"
             budget = TokenBudget(
                 budgets.get("session_tokens", self.settings.session_token_budget),
                 budgets.get("cost_budget", self.settings.session_cost_budget),
@@ -331,7 +335,9 @@ class Runtime:
             for offset in range(ticks):
                 if should_stop():
                     stopped = True
+                    end_reason = "operator_stop"
                     break
+                models_used.add("mock" if self.settings.llm_mock else "configured")
                 tick = start + offset
                 done_ticks = offset + 1
                 # Read alongside the text, once per tick and not once per agent.
@@ -451,6 +457,7 @@ class Runtime:
                             f"{exc}. Run `corparius doctor` to see which tier is unreachable.",
                         )
                         frozen = True
+                        end_reason = "model_unreachable"
                         break
                     # Graceful degradation: a SAFE breaker freezes the whole session.
                     if breaker.mode == CircuitBreaker.SAFE:
@@ -476,6 +483,7 @@ class Runtime:
                             "is spending.",
                         )
                         frozen = True
+                        end_reason = "circuit_breaker"
                         break
                 if frozen:
                     break
@@ -489,6 +497,7 @@ class Runtime:
                 # say so where the operator looks, and let the next day open on a fresh ceiling,
                 # because the budget is created per day rather than per run.
                 if not budget.remaining:
+                    end_reason = "token_budget"
                     log.warning("tick %d token budget spent: ending the day", tick)
                     self.store.record_action(
                         slug,
@@ -516,6 +525,7 @@ class Runtime:
             # skip the company's clock to the end of the day.
             start += done_ticks
             ran += done_ticks
+            tokens_used += budget.used
             self.store.save_state(slug, {"tick": start, "updated": time.time()})
             last = {"mode": breaker.mode, "budget_used": budget.used, "frozen": frozen}
             days += 1
@@ -556,6 +566,9 @@ class Runtime:
             "ticks_run": ran,
             "next_tick": start,
             "days": days,
+            "tokens_used": tokens_used,
+            "model_modes": sorted(models_used),
+            "end_reason": end_reason,
             "stopped": stopped,
             "repo": repo,
             # **Roles that did not run because the company has nothing for them yet**, with what

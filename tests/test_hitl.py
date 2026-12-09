@@ -65,6 +65,26 @@ def test_approval_lets_the_tool_run(tmp_path):
     assert result.ok and tool.ran == 1
 
 
+def test_approval_is_bound_to_the_whole_draft_and_consumed_once(tmp_path):
+    gate = _gate(tmp_path)
+    tool = _Recorder(hitl=True)
+    prefix = "A" * 80
+    approved_draft = prefix + " text reviewed by the operator"
+    parameters = {"draft": prefix}
+    original = gate.execute("t", "finance", tool, None, approved_draft, parameters)
+    assert gate.store.set_approval_status(original.approval_id, "approved")
+
+    different = gate.execute("t", "finance", tool, None, prefix + " different text", parameters)
+    assert different.pending and different.approval_id != original.approval_id
+    assert tool.ran == 0
+
+    assert gate.execute("t", "finance", tool, None, approved_draft, parameters).ok
+    assert gate.store.get_approval(original.approval_id)["status"] == "consumed"
+    assert not gate.store.set_approval_status(original.approval_id, "approved")
+    assert gate.execute("t", "finance", tool, None, approved_draft, parameters).pending
+    assert tool.ran == 1
+
+
 def test_rejection_comes_back_as_a_recoverable_error(tmp_path):
     gate = _gate(tmp_path)
     tool = _Recorder(hitl=True)

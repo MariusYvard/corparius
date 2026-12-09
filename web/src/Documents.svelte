@@ -35,6 +35,7 @@
   let inventory = $state(null);
   let failure = $state(null);
   let reading = $state(null);
+  let readingCompany = $state("");
   let outcomes = $state([]);
   let sending = $state("");
   // Which file has its full outline open. One at a time: five headings is enough to say
@@ -110,11 +111,15 @@
 
   async function read(path) {
     reading = null;
+    const slug = company;
     try {
       // The whole extracted text, with no prompt budget applied. The row's badge says "first 4000 of
       // 12000" and is honest; it is still the wrong answer for a person rereading their own brief,
       // who used to have to go and open the file.
-      reading = await get(`/api/v1/documents/text?${q()}&path=${encodeURIComponent(path)}`, { token });
+      const document = await get(`/api/v1/documents/text?${q()}&path=${encodeURIComponent(path)}`, { token });
+      if (company !== slug) return;
+      reading = document;
+      readingCompany = slug;
       copied = false;
     } catch (e) {
       failure = e;
@@ -335,7 +340,7 @@
   {/if}
 </section>
 
-{#if reading}
+{#if reading && readingCompany === company}
   <section class="card">
     <div class="card-head">
       <div>
@@ -352,6 +357,10 @@
     <pre class="read">{reading.text}</pre>
   </section>
 {/if}
+
+{#await import("./Deliverables.svelte") then module}
+  <module.default {company} {token} {active} selected={readingCompany === company ? reading : null} {lang} {t} />
+{/await}
 
 <style>
   /* The outline. Indented by heading level, with each section's size at the end — an operator judging

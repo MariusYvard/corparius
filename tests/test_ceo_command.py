@@ -157,6 +157,31 @@ def test_a_role_that_is_not_pausable_is_refused(store, home):
     assert "not-a-role" not in changed or "unknown" in changed.lower()
 
 
+def test_a_chat_model_cannot_decide_an_approval(store, home, monkeypatch):
+    from corparius import structured
+    from corparius.kernel.records import ApprovalRequest
+
+    store.add_approval(
+        ApprovalRequest(
+            id="review-1",
+            company="acme",
+            agent="design",
+            tool="publish_production_code",
+            parameters={},
+            status="pending",
+            ts=1,
+        )
+    )
+    result = structured.Result(
+        {"reply": "I can show the pending decision.", "approve": ["publish_production_code"]},
+        ok=True,
+        attempts=1,
+    )
+    monkeypatch.setattr(app_chat.structured, "ask", lambda *args, **kwargs: result)
+    app_chat.once(store, Settings(), "acme", "Show the pending work", history=[])
+    assert store.get_approval("review-1")["status"] == "pending"
+
+
 def test_the_mock_applies_nothing(store, home):
     """Measured on a real run of the command: the mock echoes the schema's field names into its
     answer, so a chat in offline mode looks like it asked for a pin and an approval. Nothing

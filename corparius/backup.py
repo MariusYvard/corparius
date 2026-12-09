@@ -117,7 +117,7 @@ def _snapshot_store(source: Path, destination: Path, keep_secrets: bool, redacte
     from .config import secretbox
 
     try:
-        src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+        src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error:
         # Not a database this build can open. Carry the bytes rather than drop
         # the store: an archive quietly missing it is the failure this whole

@@ -30,6 +30,10 @@ ROUTES: tuple[Route, ...] = (
     Route("GET", "/api/v1/tasks", handlers.v1_tasks, needs_slug=True),
     Route("GET", "/api/v1/memory", handlers.v1_memory, needs_slug=True),
     Route("GET", "/api/v1/activity", handlers.v1_activity, needs_slug=True),
+    Route("GET", "/api/v1/practice", handlers.v1_practice),
+    Route("POST", "/api/v1/practice", handlers.v1_practice_post),
+    Route("GET", "/api/v1/evaluation", handlers.v1_evaluation),
+    Route("POST", "/api/v1/evaluation", handlers.v1_evaluation_post),
     Route("GET", "/api/v1/companies", handlers.v1_companies),
     # Both verbs on the resource. Only the read was here, and the console had no create button as a
     # direct result: a `<select>` of what already exists is not a way to make one.
@@ -51,6 +55,10 @@ ROUTES: tuple[Route, ...] = (
     # lists, and a PDF parse on a polled path is the same mistake as a network probe on one.
     Route("GET", "/api/v1/documents", handlers.v1_documents, needs_slug=True),
     Route("GET", "/api/v1/documents/text", handlers.v1_document_text, needs_slug=True),
+    Route("GET", "/api/v1/deliverables", handlers.v1_deliverables, needs_slug=True),
+    Route("POST", "/api/v1/deliverables", handlers.v1_deliverables_post, needs_slug=True),
+    Route("GET", "/api/v1/processes", handlers.v1_processes, needs_slug=True),
+    Route("POST", "/api/v1/processes", handlers.v1_processes_post, needs_slug=True),
     Route("POST", "/api/v1/documents/delete", handlers.v1_documents_delete, needs_slug=True),
     # The one route in v1 with its own ceiling, and it belongs next to the route that needs it: a
     # global limit wide enough for a 6 MB PDF is a global limit wide enough for a flood through

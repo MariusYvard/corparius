@@ -83,10 +83,10 @@ installation and says what to fix.
 
 | | |
 | --- | --- |
-| Run a company | `new` `delete` `init` `run` `status` `board` `flow` `tasks` `task` `docs` |
+| Run a company | `new` `delete` `init` `run` `runs` `status` `board` `flow` `tasks` `task` `docs` |
 | Decide | `ceo` `approvals` `approve` `reject` `rules` `inbox` `memory` |
 | Ship | `site` `deploy` `repo` `apps` |
-| Models | `bench` `preflight` `claude` |
+| Models | `bench` `preflight` `evaluate` `claude` |
 | Extend | `plugin` `skills` |
 | Keep it running | `doctor` `ui` `set` `mail` `backup` `restore` `update` `secrets` |
 | Let a device in | `pair` `clients` `revoke` |
@@ -347,6 +347,7 @@ approved platform. That fact lives in a public register, not in this code.
 | `docs/memoire.md` | yesterday vs what stays true: durable memory |
 | `docs/install.md` `docs/versionnement.md` | download/run per OS; how a version is decided |
 | `docs/roadmap-90j.md` | the 90-day build cycle |
+| [`docs/refonte.md`](docs/refonte.md) | product direction, delivery milestones and run receipt contract |
 | `docs/reverse-engineering/` | teardowns of NanoCorp, Polsia, Uclic, OpenWorker and others |
 
 ## Support

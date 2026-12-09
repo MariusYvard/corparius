@@ -70,6 +70,9 @@ def test_day_runs_and_records_actions(tmp_path):
     store.save_state("t", {"tick": 0})
     result = Runtime(s, store).run(_cfg(), ticks=6, loop=False)
     assert result["ticks_run"] == 6
+    assert result["end_reason"] == "completed"
+    assert result["model_modes"] == ["mock"]
+    assert result["tokens_used"] == result["budget_used"] > 0
     status = store.status("t")
     assert status["actions"] > 0
     assert status["tokens"] > 0
@@ -97,6 +100,7 @@ def test_circuit_breaker_freezes_the_session(tmp_path):
     cfg["budgets"]["tokens_per_minute"] = 1  # trips on the first draft call
     result = Runtime(s, store).run(cfg, ticks=6)
     assert result["frozen"] is True
+    assert result["end_reason"] == "circuit_breaker"
     # It froze inside the first tick, so most of the roster never ran. Counted
     # against the roster rather than against a literal: the threshold was 10,
     # which quietly encoded how many tools the CEO happened to have. Its
@@ -126,6 +130,8 @@ def test_dead_llm_stops_the_run_cleanly(tmp_path, monkeypatch):
     monkeypatch.setattr(rt.router, "generate", _boom)
     result = rt.run(_cfg(), ticks=2)
     assert result["frozen"] is True
+    assert result["end_reason"] == "model_unreachable"
+    assert result["model_modes"] == ["configured"]
     rows = store.db.execute(
         "SELECT tool, output FROM actions WHERE company='t' AND tool='llm_unreachable'"
     ).fetchall()

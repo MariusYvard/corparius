@@ -14,6 +14,7 @@ import threading
 
 from . import sitegen
 from .app import companies as app_companies
+from .app import runs as app_runs
 from .config.settings import Settings
 from .kernel import paths
 from .providers import deploy as deploy_mod
@@ -64,10 +65,8 @@ def _open(company: str):
 
 
 def run_company(company: str, ticks: int = 6) -> dict:
-    from .orchestrator import Runtime
-
     cfg, store = _open(company)
-    return Runtime(Settings(), store).run(cfg, ticks=ticks, loop=False)
+    return app_runs.foreground(store, Settings(), cfg, ticks=ticks)
 
 
 def company_status(company: str) -> dict:

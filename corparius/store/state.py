@@ -9,6 +9,22 @@ from .base import Connected, _locked
 
 class StateMixin(Connected):
     @_locked
+    def replace_state(self, company: str, expected: dict, data: dict) -> bool:
+        """Create or replace a checkpoint if the expected version still owns the slot."""
+        if expected:
+            cur = self.db.execute(
+                "UPDATE state SET data=? WHERE company=? AND data=?",
+                (json.dumps(data), company, json.dumps(expected)),
+            )
+        else:
+            cur = self.db.execute(
+                "INSERT OR IGNORE INTO state (company, data) VALUES (?,?)",
+                (company, json.dumps(data)),
+            )
+        self.db.commit()
+        return cur.rowcount == 1
+
+    @_locked
     def save_state(self, company, data: dict) -> None:
         self.db.execute(
             "INSERT OR REPLACE INTO state (company, data) VALUES (?,?)",

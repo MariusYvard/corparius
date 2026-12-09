@@ -196,6 +196,7 @@ jobs:
           contains "$root" '<div id="app">' "/ serves the built console"
           legacy=$(curl -fsS http://127.0.0.1:8600/legacy)
           contains "$legacy" 'corparius console' "/legacy still serves the single-file page"
+          python packaging/smoke_distribution.py
           echo "smoke OK: console up, example seeded, mock mode, update-check off, v1 meta + ETag/304, / and /app/ served"
           kill "$pid" 2>/dev/null || true
 
@@ -283,6 +284,7 @@ jobs:
           curl -fsS http://127.0.0.1:8611/app/console.js > /dev/null
           wheel_root=$(curl -fsS http://127.0.0.1:8611/)
           contains "$wheel_root" '<div id="app">' "the installed / serves it"
+          python "$GITHUB_WORKSPACE/packaging/smoke_distribution.py" --port 8611
           kill "$pid" 2>/dev/null || true
           echo "wheel smoke OK: installed package runs a day offline and serves the console at /"
 
@@ -325,6 +327,7 @@ jobs:
           contains "$shell" '<div id="app">' "/app/ serves it too"
           curl -fsS http://127.0.0.1:18600/app/console.js  > /dev/null
           curl -fsS http://127.0.0.1:18600/app/console.css > /dev/null
+          python3 packaging/smoke_distribution.py --port 18600
           # Node built it and Node is not in the runtime image. Asserted, because a single-stage
           # image that happened to keep the toolchain would pass everything above.
           docker run --rm corparius:ci sh -c '! command -v node' \

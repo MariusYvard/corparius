@@ -10,6 +10,7 @@ recognise, and matching a later verdict back to the exact call that raised it.
 from __future__ import annotations
 
 import hashlib
+import secrets
 import time
 
 from .config.permissions import PermissionEngine
@@ -48,9 +49,15 @@ class ApprovalGate:
             return ToolResult(
                 ok=False, output=BLOCKED_MESSAGE.format(reason=decision.reason), denied=True
             )
+        if draft or getattr(tool, "needs_draft", False):
+            parameters = {
+                **parameters,
+                "draft_sha256": hashlib.sha256((draft or "").encode("utf-8")).hexdigest(),
+            }
         prior = self.store.find_approval(company, tool.name, parameters)
         if prior and prior["status"] == "approved":
-            return tool.run(ctx, draft)
+            if self.store.consume_approval(prior["id"]):
+                return tool.run(ctx, draft)
         if prior and prior["status"] == "rejected":
             return ToolResult(ok=False, output=REJECTION_MESSAGE, denied=True)
 
@@ -74,7 +81,7 @@ class ApprovalGate:
                 pending=True,
                 approval_id=waiting["id"],
             )
-        approval_id = _approval_id(company, tool.name, parameters)
+        approval_id = f"{_approval_id(company, tool.name, parameters)}-{secrets.token_hex(8)}"
         req = ApprovalRequest(
             id=approval_id,
             company=company,
@@ -83,11 +90,7 @@ class ApprovalGate:
             parameters=parameters,
             status="pending",
             ts=time.time(),
-            # What the operator needs to judge it. None of this is hashed, so
-            # the draft can be whole: `parameters` had to cut it to 80
-            # characters or every tick would file a fresh request for the same
-            # thing, and approving an outreach email you cannot read is not
-            # approval, it is assent.
+            # Keep the whole draft visible alongside the fingerprint used for the match.
             detail={
                 "draft": draft or "",
                 # getattr: a plugin registers its own tool objects through

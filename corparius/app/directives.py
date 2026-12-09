@@ -106,7 +106,6 @@ CEO_SCHEMA = {
     # Bonus, and deliberately narrow: name a tool whose pending request the
     # operator is approving in words. The console button stays exactly as it is;
     # this is a second door, not a replacement.
-    "approve": {"type": "list", "default": []},
 }
 
 
@@ -179,8 +178,9 @@ def apply(store, slug: str, data: dict, lang: str) -> str:
     approved = []
     for name in {str(x).strip() for x in (data.get("approve") or [])}:
         waiting = store.pending_approval_for(slug, name)
-        if waiting:
-            store.set_approval_status(waiting["id"], "approved", "approved in the CEO chat")
+        if waiting and store.set_approval_status(
+            waiting["id"], "approved", "approved in the CEO chat"
+        ):
             approved.append(name)
 
     parts = []

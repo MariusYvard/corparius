@@ -18,9 +18,82 @@ comes from the clock.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from ..store import jobs as jobs_store
+from .errors import Refused
 
 KIND = "run"
+
+
+def reserve(store, slug: str, ticks: int, loop: bool, key: str = "") -> dict:
+    return store.start_job(
+        KIND,
+        slug,
+        idempotency_key=key,
+        progress="starting",
+        params={"ticks": ticks, "loop": loop},
+        exclusive=True,
+    )
+
+
+def foreground(store, settings, company: dict, ticks: int, loop: bool = False) -> dict:
+    from ..orchestrator import Runtime
+
+    slug = company["slug"]
+    started = reserve(store, slug, ticks, loop)
+    if not started["created"]:
+        raise Refused(f"a run is already in progress for {slug}")
+    job = started["id"]
+    try:
+        result = Runtime(settings, store).run(
+            company, ticks=ticks, loop=loop, should_stop=lambda: store.cancel_requested(job)
+        )
+    except BaseException:
+        store.finish_job(job, jobs_store.FAILED, {"error": "the run did not finish"})
+        raise
+    ended = jobs_store.CANCELLED if store.cancel_requested(job) else jobs_store.DONE
+    store.finish_job(job, ended, result)
+    return result
+
+
+class Receipt(TypedDict):
+    schema_version: int
+    run_id: str
+    company: str
+    state: str
+    started_at: float
+    ended_at: float | None
+    requested_ticks: int | None
+    loop: bool | None
+    ticks_run: int | None
+    tokens_used: int | None
+    model_modes: list[str] | None
+    end_reason: str | None
+
+
+def receipt(job: dict) -> Receipt:
+    """Portable run metadata with seconds since the Unix epoch for timestamps."""
+    params = job.get("params") or {}
+    result = job.get("result") or {}
+    return {
+        "schema_version": 1,
+        "run_id": job["id"],
+        "company": job["company"],
+        "state": job["state"],
+        "started_at": job["started_at"],
+        "ended_at": job.get("ended_at"),
+        "requested_ticks": params.get("ticks"),
+        "loop": params.get("loop"),
+        "ticks_run": result.get("ticks_run"),
+        "tokens_used": result.get("tokens_used"),
+        "model_modes": result.get("model_modes"),
+        "end_reason": result.get("end_reason"),
+    }
+
+
+def recent_receipts(store, slug: str, limit: int = 20) -> list[Receipt]:
+    return [receipt(job) for job in store.list_jobs(company=slug, kind=KIND, limit=limit)]
 
 
 def view(store, slug: str, stopping: bool = False) -> dict:
@@ -32,28 +105,20 @@ def view(store, slug: str, stopping: bool = False) -> dict:
     """
     running = store.running_job(KIND, slug)
     if running:
-        return {
-            "running": True,
-            "loop": bool((running.get("params") or {}).get("loop")),
-            "result": None,
-            "job": running["id"],
-            # Either signal counts. The column is what makes a phone able to stop a run it did
-            # not start; the event is what makes the console's own button feel instant.
-            "stopping": stopping or bool(running.get("cancel_requested")),
-        }
-    recent = store.list_jobs(company=slug, limit=1)
-    if not recent or recent[0]["kind"] != KIND:
-        return {}
-    last = recent[0]
+        return job_view(running, stopping=stopping)
+    recent = store.list_jobs(company=slug, kind=KIND, limit=1)
+    return job_view(recent[0]) if recent else {}
+
+
+def job_view(job: dict, stopping: bool = False) -> dict:
+    running = job["state"] == jobs_store.RUNNING
+    result = job.get("result") if job["state"] == jobs_store.DONE else _ended(job)
     return {
-        "running": False,
-        "loop": bool((last.get("params") or {}).get("loop")),
-        # An interrupted run has no result, and that is the honest answer rather than an empty
-        # one: it says the work stopped without finishing, where `{}` would read as "it finished
-        # and did nothing". The page shows the state; a client switches on it.
-        "result": last.get("result") if last["state"] == jobs_store.DONE else _ended(last),
-        "job": last["id"],
-        "stopping": False,
+        "running": running,
+        "loop": bool((job.get("params") or {}).get("loop")),
+        "result": None if running else result,
+        "job": job["id"],
+        "stopping": running and (stopping or bool(job.get("cancel_requested"))),
     }
 
 

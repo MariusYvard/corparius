@@ -96,7 +96,7 @@ class ReportsMixin(Connected):
                 continue
             if row is None or row["status"] == "pending":
                 continue
-            if row["status"] == "approved":
+            if row["status"] in ("approved", "consumed"):
                 self.db.execute(
                     "UPDATE tasks SET status='approved', note='approved, back in the queue'"
                     " WHERE id=?",

@@ -295,6 +295,35 @@ def test_the_same_key_twice_starts_one_run(home):
         _stop(srv)
 
 
+def test_retry_returns_the_original_job_even_when_a_newer_job_is_active(home):
+    srv = _serve(home / ".env")
+    try:
+        store = srv.RequestHandlerClass.state.store()
+        original = store.start_job("run", "example", idempotency_key="old-request")["id"]
+        store.finish_job(original, jobs_store.DONE, {"ticks_run": 1})
+        store.start_job("run", "example", idempotency_key="new-request")
+        status, response = _call(
+            srv, "POST", "/api/v1/runs", {"company": "example"}, {"Idempotency-Key": "old-request"}
+        )
+        assert status == 200 and not response["created"]
+        assert response["job"] == original and not response["running"]
+        assert response["result"] == {"ticks_run": 1}
+    finally:
+        _stop(srv)
+
+
+def test_run_rejects_mistyped_options_before_reserving_a_job(home):
+    srv = _serve(home / ".env")
+    try:
+        for options in ({"ticks": {}}, {"loop": "false"}):
+            status, future = _call(srv, "POST", "/api/v1/runs", {"company": "example", **options})
+            assert status == 400
+            assert future["error"]["code"] == "invalid"
+        assert srv.RequestHandlerClass.state.store().list_jobs() == []
+    finally:
+        _stop(srv)
+
+
 def test_two_different_keys_are_two_requests_and_the_second_is_refused(home):
     """Idempotency is not a lock. A genuinely different request still meets the one-run-at-a-time
     guard, and it is `conflict` — ask again later, not differently — with the job that holds it."""
@@ -430,6 +459,43 @@ def test_a_terminal_sees_the_run_the_console_started(home, capsys):
         _stop(srv)
 
 
+def test_console_and_terminal_report_the_same_company_run_receipts(home, capsys):
+    from corparius.app.support import open_store
+    from corparius.cli import main
+
+    with open_store() as store:
+        old = store.start_job("run", "example", params={"ticks": 2, "loop": False})["id"]
+        store.finish_job(old, jobs_store.INTERRUPTED)
+        store.start_job("run", "another-company")
+
+    assert main(["run", "--company", "example", "--ticks", "1"]) == 0
+    capsys.readouterr()
+    assert main(["runs", "--company", "example"]) == 0
+    cli_receipts = json.loads(capsys.readouterr().out)
+
+    srv = _serve(home / ".env")
+    try:
+        status, response = _call(srv, "GET", "/api/v1/jobs?company=example")
+        assert status == 200
+        assert [job["receipt"] for job in response["jobs"]] == cli_receipts
+        completed, interrupted = cli_receipts
+        assert completed["schema_version"] == 1
+        assert completed["company"] == "example"
+        assert completed["state"] == "done"
+        assert completed["requested_ticks"] == completed["ticks_run"] == 1
+        assert completed["model_modes"] == ["mock"]
+        assert completed["end_reason"] == "completed"
+        assert completed["ended_at"] >= completed["started_at"]
+        assert interrupted["run_id"] == old
+        assert interrupted["state"] == "interrupted"
+        assert interrupted["tokens_used"] is None
+        assert interrupted["model_modes"] is None
+        assert interrupted["end_reason"] is None
+        assert {"owner_token", "owner_pid", "idempotency_key", "result"}.isdisjoint(completed)
+    finally:
+        _stop(srv)
+
+
 def test_a_terminal_run_is_recorded_and_refuses_a_second_one(home, capsys):
     """A run is a run whoever started it. Without the row, `status` elsewhere would report a
     phantom "not running" — the same defect the v1 work removed from `/api/overview`."""
@@ -545,6 +611,27 @@ def test_a_key_that_raced_past_the_read_is_told_so_by_start_job(home):
         assert store.job_for_key("never-used") is None
     finally:
         store.close()
+
+
+def test_distinct_clients_can_reserve_only_one_concurrent_run(home):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from corparius.app import runs
+    from corparius.store import Store
+
+    barrier = threading.Barrier(2)
+    data = str(home / "data")
+
+    def claim(key):
+        with Store(data) as store:
+            barrier.wait(timeout=10)
+            return runs.reserve(store, "example", 1, False, key)
+
+    with Store(data), ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(claim, ("first", "second")))
+    assert sum(result["created"] for result in outcomes) == 1
+    assert sum(bool(result.get("blocked")) for result in outcomes) == 1
+    assert outcomes[0]["id"] == outcomes[1]["id"]
 
 
 def test_jobs_can_be_listed_by_state(home):

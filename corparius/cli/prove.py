@@ -308,7 +308,27 @@ def cmd_claude(args) -> None:
     print("\nNo API key, no credits: calls go through your subscription login.")
 
 
+def cmd_evaluate(args) -> int:
+    from ..app import evaluation
+    from ..app.errors import Refused
+    from ..app.support import open_store
+    from ..config.settings import Settings
+
+    try:
+        with open_store() as store:
+            report = evaluation.run(store, Settings(), args.mode)
+    except Refused as exc:
+        print(str(exc))
+        return 2
+    print(json.dumps(report, indent=2))
+    return 0 if report["status"] == "passed" else 1
+
+
 def register(sub) -> None:
+    evaluate = sub.add_parser("evaluate", help="evaluate the brief contract on synthetic inputs")
+    evaluate.add_argument("--mode", choices=("fixture", "local"), default="fixture")
+    evaluate.set_defaults(fn=cmd_evaluate)
+
     sp = sub.add_parser("bench", help="measure what this machine can run locally")
     sp.add_argument("--json", action="store_true", help="machine-readable output")
     sp.set_defaults(fn=cmd_bench)

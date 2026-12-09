@@ -49,9 +49,12 @@ import http.server
 import logging
 import os
 import shutil
+import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from ..config import cfg
 from ..kernel import proc
@@ -136,9 +139,14 @@ def _target(page: str) -> str:
     backslashes and an operator's company folder is under `C:\\Users\\<name>` where the name may
     contain a space or an accent.
     """
-    if page.startswith(("http://", "https://", "file://")):
+    if page == "about:blank" or page.startswith(("http://", "https://", "data:")):
         return page
-    return Path(page).resolve().as_uri()
+    if page.startswith("file://"):
+        parsed = urlsplit(page)
+        if parsed.netloc.lower() in ("", "localhost"):
+            Path(url2pathname(parsed.path)).resolve(strict=True)
+        return page
+    return Path(page).resolve(strict=True).as_uri()
 
 
 def capture(
@@ -173,34 +181,33 @@ def capture(
     # the quietest way to review yesterday's page and believe it is today's.
     if out.exists():
         out.unlink()
-    cmd = [
-        exe,
-        "--headless",
-        "--disable-gpu",
-        "--no-sandbox",
-        "--hide-scrollbars",
-        f"--window-size={int(width)},{int(height)}",
-        f"--screenshot={out}",
-        _target(page),
-    ]
     try:
-        done = proc.run(cmd, timeout=timeout)
-    except proc.ProcError as exc:
+        target = _target(page)
+    except FileNotFoundError:
+        return {"ok": False, "path": "", "error": "the local page does not exist"}
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="corparius-capture-", ignore_cleanup_errors=True
+        ) as profile:
+            cmd = [
+                exe,
+                "--headless",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--hide-scrollbars",
+                f"--user-data-dir={profile}",
+                f"--window-size={int(width)},{int(height)}",
+                f"--screenshot={out}",
+                target,
+            ]
+            done = proc.run(cmd, timeout=timeout)
+            # The launcher can exit before the image settles, including with a fresh profile.
+            if _settled(out, timeout):
+                return {"ok": True, "path": str(out), "error": ""}
+    except (OSError, proc.ProcError) as exc:
         return {"ok": False, "path": "", "error": f"could not run the browser: {exc}"}
-    if not _settled(out, timeout):
-        # **The process exiting is not the signal, and this cost a wrong answer to find.** Measured
-        # on Windows with Edge and with Chrome, both already running: the launcher hands the request
-        # to the instance that is open, returns in 0.1 to 0.3 seconds, and the picture is written by
-        # the other process about three seconds later. A dedicated `--user-data-dir` does not change
-        # it. So a check the moment `proc.run` returns reports "the browser wrote no image" about a
-        # browser that is writing the image — which is what the first version of this did, on a page
-        # that had rendered perfectly.
-        #
-        # The exit code is no help either: Chromium exits 0 on pages it failed to render. The file
-        # is the only honest signal, so it is what is waited on.
-        said = (done.stderr or done.stdout or "").strip()[:200] or "no output"
-        return {"ok": False, "path": "", "error": f"the browser wrote no image: {said}"}
-    return {"ok": True, "path": str(out), "error": ""}
+    said = (done.stderr or done.stdout or "").strip()[:200] or "no output"
+    return {"ok": False, "path": "", "error": f"the browser wrote no image: {said}"}
 
 
 def _settled(out: Path, timeout: int) -> bool:

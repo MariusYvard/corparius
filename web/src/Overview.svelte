@@ -28,6 +28,7 @@
   import Empty from "./Empty.svelte";
   import AgentIcon from "./AgentIcon.svelte";
   import Approval from "./Approval.svelte";
+  import RunHistory from "./RunHistory.svelte";
 
   // `onTab` is how a card whose call to action is "Open Providers" can actually open it. Optional, so
   // a caller that does not pass it gets a card whose tab buttons do nothing rather than a crash.
@@ -462,23 +463,6 @@
           {/if}
         </p>
       {/if}
-      {#if jobs.length}
-        <ul class="feed">
-          {#each jobs.slice(0, 3) as job (job.id)}
-            <li>
-              <span class="badge {job.state === 'done' || job.state === 'running' ? 'ok' : 'danger'}"
-                >{job.state}</span>
-              <span class="muted grow">{job.progress || job.kind}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      <!-- The state badges, as the last row of this column rather than as a second element in the
-           same grid area. They were the latter, and two elements in one `grid-area` are two elements
-           drawn on top of each other the moment either one has more than a line in it: with a run
-           going the feed above is three rows, and "session frozen" landed across the last of them.
-           `.hero-act` even carried a `z-index: 1` so the buttons stayed clickable underneath, which
-           is a note that somebody had seen the overlap and kept the layout. -->
       <div class="hero-state">
         {#if summary.running}
           <span class="badge ok">{t("badge.running")}</span>
@@ -492,6 +476,7 @@
     </div>
   </section>
 
+  <RunHistory {jobs} {lang} {t} />
 
   <!-- Varied cells rather than a stack of identical ones: the log is wide because it is read, the
        meters are narrow because they are glanced at. -->

@@ -88,7 +88,7 @@ def once(store, settings, slug: str, message: str, history=None, lang: str = "en
         f'`model`: {{"design": "claudecode:opus"}} to put one role on one model, '
         f"without moving a whole tier. The value must carry the provider prefix "
         f"(`local:`, `cloud:`, `claudecode:` or a provider name), or it is refused. "
-        f"`approve`: tool names whose pending request they are approving in words. "
+        f"Direct the operator to the approval panel for decisions on pending tool requests. "
         f"Never claim to have done any of these unless you put it in the field, and never "
         f"name a role that is not in the list above. Leave them empty for an ordinary "
         f"answer. {snapshot}"
@@ -148,7 +148,8 @@ def once(store, settings, slug: str, message: str, history=None, lang: str = "en
     # Act on it, then report what actually happened. The CEO used to answer
     # "I will pause the campaigns" and change nothing; now the sentence and the
     # state agree, or the sentence is corrected.
-    changed = directives.apply(store, slug, result.data, lang)
+    suggested = {key: value for key, value in result.data.items() if key != "approve"}
+    changed = directives.apply(store, slug, suggested, lang)
     if changed:
         reply = "\n\n".join(part for part in (reply, changed) if part)
         unanswered = False

@@ -132,6 +132,7 @@ jobs:
           contains "$img_companies" '"example"' "the image has the example company"
           img_doctor=$(curl -fsS http://127.0.0.1:8600/api/doctor)
           contains "$img_doctor" 'mock' "the image reports mock mode"
+          python3 packaging/smoke_distribution.py
           echo "smoke OK: console up, example company present, mock mode reported"
           docker rm -f corp-smoke
 
@@ -237,6 +238,7 @@ jobs:
           # response in this step, so it is the one most likely to lose the EPIPE race.
           shell_html=$(curl -fsS http://127.0.0.1:8600/)
           contains "$shell_html" '/app/console.js' "/ serves the built console"
+          python packaging/smoke_distribution.py
           echo "smoke OK: console up, example company present, mock mode reported, Svelte console bundled"
           kill "$pid" 2>/dev/null || true
 

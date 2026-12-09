@@ -63,6 +63,8 @@ class JobsMixin(Connected):
         idempotency_key: str = "",
         progress: str = "",
         params: dict | None = None,
+        initial_result: dict | None = None,
+        exclusive: bool = False,
     ) -> dict:
         """Record that work has begun, and answer with the row that now represents it.
 
@@ -78,24 +80,54 @@ class JobsMixin(Connected):
             if row:
                 return {"id": str(row["id"]), "created": False}
         job_id = secrets.token_hex(8)
-        self.db.execute(
+        now = time.time()
+        completed = initial_result is not None
+        cur = self.db.execute(
             "INSERT INTO jobs (id, kind, company, state, progress, params, owner_pid,"
-            " owner_token, idempotency_key, started_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " owner_token, idempotency_key, started_at, ended_at, result)"
+            " SELECT ?,?,?,?,?,?,?,?,?,?,?,?"
+            " WHERE NOT ? OR NOT EXISTS ("
+            " SELECT 1 FROM jobs WHERE kind=? AND company=? AND state=?)"
+            " ON CONFLICT(idempotency_key) WHERE idempotency_key <> '' DO NOTHING",
             (
                 job_id,
                 kind,
                 company,
-                RUNNING,
+                DONE if completed else RUNNING,
                 progress,
                 json.dumps(params or {}),
                 os.getpid(),
                 OWNER,
                 idempotency_key,
-                time.time(),
+                now,
+                now if completed else None,
+                json.dumps(initial_result) if completed else "",
+                exclusive,
+                kind,
+                company,
+                RUNNING,
             ),
         )
         self.db.commit()
+        if not cur.rowcount:
+            row = self.job_for_key(idempotency_key)
+            if row is not None:
+                return {"id": row["id"], "created": False}
+            if exclusive:
+                running = self.running_job(kind, company)
+                return {"id": running["id"] if running else "", "created": False, "blocked": True}
+            raise RuntimeError("an idempotent job disappeared before it could be read")
         return {"id": job_id, "created": True}
+
+    @_locked
+    def replace_job_result(self, job_id: str, expected: dict, result: dict) -> bool:
+        """Publish a new checkpoint only if the previous one still matches."""
+        cur = self.db.execute(
+            "UPDATE jobs SET result=? WHERE id=? AND state=? AND result=?",
+            (json.dumps(result), job_id, DONE, json.dumps(expected)),
+        )
+        self.db.commit()
+        return cur.rowcount == 1
 
     @_locked
     def job_for_key(self, idempotency_key: str) -> dict | None:

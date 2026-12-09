@@ -54,47 +54,26 @@ def cmd_ceo(args) -> int:
 
 
 def cmd_run(args) -> int:
-    """Run in the foreground, and record it in `jobs` like any other run.
-
-    Recorded because a run is a run whoever started it. Without the row, `corparius status` in
-    another terminal — or the console, or a phone — would report "not running" while this process
-    was mid-tick, which is the same phantom the v1 work removed from `/api/overview`. It also
-    means this run can be stopped from anywhere: `should_stop` reads `cancel_requested`, and that
-    is the whole cost of it.
-
-    `running_job` is the guard, so two terminals cannot run the same company at once. That was
-    never checked at all before; the console checked its own memory and the CLI checked nothing.
-    """
-    from ..orchestrator import Runtime
-    from ..store import jobs as jobs_store
+    """Run in the foreground through the same job reservation as the console and MCP."""
+    from ..app.errors import Refused
 
     cfg = support.load_company(args.company)
-    store = open_store()
-    slug = cfg["slug"]
-    if store.running_job(app_runs.KIND, slug):
-        print(f"a run is already in progress for {slug}")
-        return 1
-    job = store.start_job(
-        app_runs.KIND,
-        slug,
-        progress="starting",
-        params={"ticks": args.ticks, "loop": bool(args.loop)},
-    )["id"]
     try:
-        result = Runtime(Settings(), store).run(
-            cfg,
-            ticks=args.ticks,
-            loop=args.loop,
-            should_stop=lambda: store.cancel_requested(job),
-        )
-    except BaseException:
-        # `BaseException`, so Ctrl-C on a `--loop` run does not leave the row saying `running`
-        # forever — which the next process would then mark `interrupted`, true but a day late.
-        store.finish_job(job, jobs_store.FAILED, {"error": "the run did not finish"})
-        raise
-    ended = jobs_store.CANCELLED if store.cancel_requested(job) else jobs_store.DONE
-    store.finish_job(job, ended, result)
+        with open_store() as store:
+            result = app_runs.foreground(store, Settings(), cfg, args.ticks, bool(args.loop))
+    except Refused as exc:
+        print(str(exc))
+        return 1
     print(json.dumps(result, indent=2))
+    return 0
+
+
+def cmd_runs(args) -> int:
+    """Print the same portable run receipts available in the console."""
+    cfg = support.load_company(args.company)
+    with open_store() as store:
+        receipts = app_runs.recent_receipts(store, cfg["slug"])
+    print(json.dumps(receipts, indent=2))
     return 0
 
 
@@ -243,6 +222,10 @@ def register(sub) -> None:
     sp.add_argument("--ticks", type=int, default=6, help="simulated hours to run")
     sp.add_argument("--loop", action="store_true", help="keep running day after day")
     sp.set_defaults(fn=cmd_run)
+
+    support.with_company(
+        sub.add_parser("runs", help="print the 20 most recent run receipts as JSON")
+    ).set_defaults(fn=cmd_runs)
 
     sp = support.with_company(sub.add_parser("status"))
     sp.add_argument("--json", action="store_true", help="the whole payload, as the console gets it")

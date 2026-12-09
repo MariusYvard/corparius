@@ -28,6 +28,7 @@ selected task context to that provider.
 > config, and `corparius preflight` proves by one real call which of them your
 > account can actually reach.
 
+[Engineering walkthrough](#engineering-walkthrough) ·
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
 [The roster](#the-roster) ·

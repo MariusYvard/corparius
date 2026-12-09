@@ -6,6 +6,21 @@ there had never been a release to mark them against, and marking them after
 the fact is more honest than leaving a released changelog claiming nothing
 was released.
 
+## 0.6.0 — parcours guidé et suivi des exécutions
+
+- Essayez un premier cycle sur une entreprise fictive sans clé API. Le parcours
+  guidé conserve sa progression et permet de rejouer les décisions.
+- Retrouvez les exécutions dans la console, avec leur statut et un reçu JSON
+  exportable. La console, le terminal et MCP partagent le même cycle de lancement.
+- Créez des synthèses à partir de documents versionnés, puis reprenez une
+  relecture à l'étape enregistrée. Le résultat conserve la version de sa source.
+- Évaluez les synthèses en simulation ou avec un modèle local configuré. Les
+  rapports indiquent le mode utilisé.
+- Une approbation couvre le brouillon complet et n'autorise qu'une exécution.
+  Elle reste révocable avant sa consommation.
+- Les binaires autonomes sont construits pour Windows x64, Linux x64 et
+  macOS 15 sur Intel et Apple Silicon.
+
 ## 0.5.1 — le conteneur servait l'ancienne console
 
 - **Fixed : l'image Docker ne construisait pas la console.** `corparius/api/static/`

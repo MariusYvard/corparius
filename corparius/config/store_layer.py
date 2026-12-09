@@ -30,6 +30,7 @@ import threading
 from pathlib import Path
 
 from ..kernel import crypto
+from .provider_table import LLM_API_KEYS
 
 _lock = threading.RLock()
 
@@ -37,6 +38,18 @@ _conn: sqlite3.Connection | None = None
 _conn_path: str | None = None
 _cache: dict[str, str] = {}
 _version: int | None = None
+_key: str | None = None
+
+
+def decode_setting(name: str, value: str, passphrase: str) -> str:
+    if name not in LLM_API_KEYS:
+        return crypto.decrypt_safe(value, passphrase)
+    if not crypto.is_encrypted(value):
+        return ""
+    try:
+        return crypto.decrypt(value, passphrase)
+    except RuntimeError:
+        return ""
 
 
 def read(data_path: str, passphrase: str) -> dict[str, str]:
@@ -48,7 +61,7 @@ def read(data_path: str, passphrase: str) -> dict[str, str]:
     table being decrypted. Asking `cfg` for it from inside here is the import cycle that
     `secretbox` used to have.
     """
-    global _conn, _conn_path, _cache, _version
+    global _conn, _conn_path, _cache, _version, _key
     path = os.path.join(data_path, "corparius.sqlite")
     with _lock:
         if path != _conn_path:
@@ -71,12 +84,10 @@ def read(data_path: str, passphrase: str) -> dict[str, str]:
             # writing the store is seen at all. tests/test_cfg.py proves that across a real
             # subprocess boundary, because a fixture cannot.
             version = _conn.execute("PRAGMA data_version").fetchone()[0]
-            if version != _version:
+            if version != _version or passphrase != _key:
                 rows = _conn.execute("SELECT key, value FROM settings").fetchall()
-                # decrypt_safe leaves plaintext untouched and never raises: one unreadable
-                # value must not bring down a whole settings load. The doctor reports it.
-                _cache = {k: crypto.decrypt_safe(v, passphrase) for k, v in rows}
-                _version = version
+                _cache = {k: decode_setting(k, v, passphrase) for k, v in rows}
+                _version, _key = version, passphrase
         except sqlite3.Error:
             # No settings table yet (older database), or the file went away.
             close()
@@ -85,13 +96,13 @@ def read(data_path: str, passphrase: str) -> dict[str, str]:
 
 
 def close() -> None:
-    global _conn, _version
+    global _conn, _version, _key
     if _conn is not None:
         try:
             _conn.close()
         except sqlite3.Error:
             pass
-    _conn, _version = None, None
+    _conn, _version, _key = None, None, None
 
 
 def forget() -> None:

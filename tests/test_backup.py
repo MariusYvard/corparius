@@ -6,6 +6,7 @@ backup zip holds the console's API keys in the clear, so `describe()` is the one
 place that has to keep saying so.
 """
 
+import sqlite3
 import zipfile
 from pathlib import Path
 
@@ -16,9 +17,10 @@ from corparius import backup
 
 def _tree(tmp_path):
     """A writable home shaped like a real install: data/ next to companies/."""
+    from corparius.store import Store
+
     data = tmp_path / "data"
-    data.mkdir()
-    (data / "corparius.sqlite").write_text("db", encoding="utf-8")
+    Store(str(data)).close()
     companies = tmp_path / "companies"
     (companies / "acme").mkdir(parents=True)
     (companies / "acme" / "company.yaml").write_text("slug: acme", encoding="utf-8")
@@ -58,8 +60,9 @@ def test_a_data_dir_outside_the_home_is_still_archived(tmp_path, monkeypatch):
     # made, which is what keeps every test off the checkout.
     (tmp_path / "home").mkdir(exist_ok=True)
     outside = tmp_path / "elsewhere"
-    outside.mkdir()
-    (outside / "corparius.sqlite").write_text("db", encoding="utf-8")
+    from corparius.store import Store
+
+    Store(str(outside)).close()
     names = _names(backup.make_backup(str(outside), out_dir=str(tmp_path / "out")))
     assert "elsewhere/corparius.sqlite" in names
 
@@ -98,13 +101,21 @@ def test_describe_warns_about_the_keys_in_both_languages(tmp_path, monkeypatch):
 SECRET = "sk-or-v1-this-must-never-leave-the-machine"
 
 
-def _real_store(tmp_path, monkeypatch, **settings):
+def _real_store(tmp_path, monkeypatch, *, legacy=True, **settings):
     from corparius.store import Store
 
     data = tmp_path / "data"
     store = Store(str(data))
     for key, value in settings.items():
-        store.set_setting(key, value, secret=key in backup._secret_names())
+        secret = key in backup._secret_names()
+        if legacy and secret:
+            store.db.execute(
+                "INSERT INTO settings (key, value, secret, updated_at) VALUES (?, ?, 1, 0)",
+                (key, value),
+            )
+            store.db.commit()
+        else:
+            store.set_setting(key, value, secret=secret)
     store.close()
     companies = tmp_path / "companies"
     (companies / "acme").mkdir(parents=True)
@@ -179,7 +190,7 @@ def test_an_encrypted_secret_rides_along_because_it_is_not_readable(tmp_path, mo
     from corparius.config import cfg
 
     cfg.invalidate()
-    data = _real_store(tmp_path, monkeypatch, OPENROUTER_API_KEY=SECRET)
+    data = _real_store(tmp_path, monkeypatch, legacy=False, OPENROUTER_API_KEY=SECRET)
     path = backup.make_backup(str(data), out_dir=str(tmp_path / "out"))
     blob = _contents(path)
     assert SECRET.encode() not in blob
@@ -233,14 +244,15 @@ def test_the_default_warning_no_longer_calls_the_archive_a_password(tmp_path, mo
         assert "keep it private" in said or "gardez-la" in said
 
 
-def test_a_store_sqlite_cannot_read_is_carried_anyway(tmp_path, monkeypatch):
-    """An archive quietly missing the store is the failure this module exists
-    to prevent, and a file SQLite refuses to open holds no settings table."""
+def test_an_unreadable_store_is_never_copied_into_a_redacted_backup(tmp_path, monkeypatch):
     data = tmp_path / "data"
     data.mkdir()
     (data / "corparius.sqlite").write_bytes(b"not a database at all")
     monkeypatch.setenv("CORP_HOME", str(tmp_path))
-    path = backup.make_backup(str(data), out_dir=str(tmp_path / "out"))
+    with pytest.raises(sqlite3.DatabaseError):
+        backup.make_backup(str(data), out_dir=str(tmp_path / "out"))
+    assert not list((tmp_path / "out").glob("*.zip"))
+    path = backup.make_backup(str(data), out_dir=str(tmp_path / "out"), with_secrets=True)
     assert _read(path, "data/corparius.sqlite") == b"not a database at all"
 
 
@@ -252,7 +264,8 @@ def test_the_live_store_is_never_modified(tmp_path, monkeypatch):
     data = _real_store(tmp_path, monkeypatch, OPENROUTER_API_KEY=SECRET)
     backup.make_backup(str(data), out_dir=str(tmp_path / "out"))
     store = Store(str(data))
-    assert store.get_setting("OPENROUTER_API_KEY") == SECRET
+    raw = store.db.execute("SELECT value FROM settings WHERE key='OPENROUTER_API_KEY'").fetchone()
+    assert raw[0] == SECRET
     store.close()
 
 

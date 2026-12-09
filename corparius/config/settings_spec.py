@@ -573,23 +573,6 @@ SPEC: list[FieldSpec] = [
         label_fr="Niveau de log",
     ),
     _f(
-        "CORP_SECRET_KEY",
-        "access",
-        type="password",
-        secret=True,
-        confirm=True,
-        label_en="Encrypt secrets at rest",
-        label_fr="Chiffrer les secrets au repos",
-        help_en="Off by default. A passphrase here encrypts the secret settings (API "
-        "keys, tokens) in the store and in backups, using the 'cryptography' "
-        "package. Applies on restart. Keep it safe: lose it and the encrypted "
-        "secrets cannot be recovered. See docs/securite.md.",
-        help_fr="Désactivé par défaut. Une phrase secrète ici chiffre les réglages "
-        "secrets (clés API, tokens) dans la base et les sauvegardes, via le "
-        "paquet 'cryptography'. Effectif au redémarrage. Gardez-la : la perdre "
-        "rend les secrets chiffrés irrécupérables. Voir docs/securite.md.",
-    ),
-    _f(
         "CORP_PLUGINS_ENABLED",
         "access",
         type="bool",
@@ -1402,7 +1385,7 @@ WRITABLE: set[str] = set(BY_KEY) | _PROVIDER_VARS | _TOGGLE_VARS | _TIER_VARS
 SECRETS: set[str] = (
     {f.key for f in SPEC if f.secret}
     | {spec["key_env"] for spec in OPENAI_COMPAT_PROVIDERS.values()}
-    | {"ANTHROPIC_API_KEY"}
+    | {"ANTHROPIC_API_KEY", "CORP_SECRET_KEY"}
 )
 
 

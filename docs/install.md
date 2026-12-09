@@ -109,11 +109,11 @@ un dossier existant ou en migrer un entre installs :
 
 ### Secrets au repos
 
-Les clés API enregistrées depuis la console sont stockées **en clair** dans
-`data/corparius.sqlite`, et incluses dans les sauvegardes. corparius pose des
-permissions propriétaire-seul sur POSIX (dossier `0700`, base `0600`) ; sous
-Windows, le dossier `%LOCALAPPDATA%` est déjà propre à votre compte. Traitez ce
-fichier comme un mot de passe. Le doctor le rappelle et vérifie les permissions.
+Les clés API LLM enregistrées depuis la console sont chiffrées dans SQLite.
+Fournissez la clé maîtresse par le service qui lance Corparius, avec
+`CORP_SECRET_KEY` ou un fichier de secret monté hors du dossier de données
+(`CORP_SECRET_KEY_FILE`). Pour reprendre des clés stockées par une version
+antérieure, suivez la [procédure de migration](securite.md#secrets-au-repos).
 
 ## Mettre à jour
 

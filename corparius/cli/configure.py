@@ -25,6 +25,7 @@ def cmd_set(args) -> None:
     """
     from ..app import settings as app_settings
     from ..config import cfg as cfg_mod
+    from ..config import secretbox
     from ..kernel import dotenv, paths
 
     values: dict[str, str] = {}
@@ -46,14 +47,15 @@ def cmd_set(args) -> None:
     store = open_store()
     try:
         meta = app_settings.persist(store, paths.dotenv_file(), clean, drop)
-    except dotenv.LineBreakRefused as exc:
+    except (dotenv.LineBreakRefused, secretbox.StorageRefused) as exc:
         # The service raises the failure, not a status code. A terminal shows it; the console
         # turns the same exception into a 400.
         print(exc)
         return
     for key, value in sorted(clean.items()):
         where = ".env (restart to take effect)" if key in cfg_mod.BOOTSTRAP else "the store"
-        print(f"{key} = {value}   -> {where}")
+        shown = "[saved]" if key in app_settings.SECRET_VARS else value
+        print(f"{key} = {shown}   -> {where}")
     for key in sorted(drop):
         print(f"{key} cleared")
     if meta.get("shadowed"):
@@ -61,10 +63,6 @@ def cmd_set(args) -> None:
             "these are set in this process's environment, which outranks what was just "
             f"written: {', '.join(meta['shadowed'])}"
         )
-    if meta.get("secrets_error"):
-        print(meta["secrets_error"])
-    elif meta.get("secrets_rewritten"):
-        print(f"re-encrypted stored secrets: {', '.join(meta['secrets_rewritten'])}")
 
 
 def cmd_memory(args) -> None:

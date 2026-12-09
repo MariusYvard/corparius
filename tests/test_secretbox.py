@@ -58,11 +58,54 @@ def test_store_encrypts_secret_values_at_rest(monkeypatch, tmp_path):
     assert cfg.get("ANTHROPIC_API_KEY") == "sk-live-xyz"
 
 
-def test_store_plaintext_when_no_key(monkeypatch, tmp_path):
+def test_provider_keys_refused_without_external_key(monkeypatch, tmp_path):
     monkeypatch.delenv("CORP_SECRET_KEY", raising=False)
+    monkeypatch.delenv("CORP_SECRET_KEY_FILE", raising=False)
     monkeypatch.setenv("CORP_DATA_PATH", str(tmp_path / "data"))
-    cfg.invalidate()
-    store = Store(str(tmp_path / "data"))
-    store.set_setting("ANTHROPIC_API_KEY", "sk-plain", secret=True)
-    raw = store.db.execute("SELECT value FROM settings WHERE key='ANTHROPIC_API_KEY'").fetchone()[0]
-    assert raw == "sk-plain"  # unchanged default
+    with Store(str(tmp_path / "data")) as store:
+        with pytest.raises(secretbox.StorageRefused, match="outside"):
+            store.set_setting("ANTHROPIC_API_KEY", "synthetic-credential")
+        assert store.secret_rows() == []
+
+
+def test_key_file_must_be_outside_data_and_wrong_key_never_reaches_provider(monkeypatch, tmp_path):
+    data = tmp_path / "data"
+    monkeypatch.delenv("CORP_SECRET_KEY", raising=False)
+    monkeypatch.setenv("CORP_DATA_PATH", str(data))
+    with Store(str(data)) as store:
+        unsafe = data / "master"
+        unsafe.write_text("test-only", encoding="utf-8")
+        monkeypatch.setenv("CORP_SECRET_KEY_FILE", str(unsafe))
+        with pytest.raises(secretbox.StorageRefused):
+            store.set_setting("OPENAI_API_KEY", "synthetic-credential")
+        mount = tmp_path / "master"
+        mount.write_text("fixture master key\n", encoding="utf-8")
+        monkeypatch.setenv("CORP_SECRET_KEY_FILE", str(mount))
+        store.set_setting("OPENAI_API_KEY", "synthetic-credential")
+        assert store.secret_rows() == [{"key": "OPENAI_API_KEY", "encrypted": True, "empty": False}]
+        assert cfg.get("OPENAI_API_KEY") == "synthetic-credential"
+        monkeypatch.setenv("CORP_SECRET_KEY_FILE", str(tmp_path / "missing"))
+        assert cfg.get("OPENAI_API_KEY") == ""
+        assert store.get_setting("OPENAI_API_KEY") == ""
+        monkeypatch.setenv("CORP_SECRET_KEY_FILE", str(mount))
+        assert cfg.get("OPENAI_API_KEY") == "synthetic-credential"
+
+
+def test_migration_with_the_wrong_key_keeps_legacy_data_for_retry(monkeypatch, tmp_path):
+    with Store(str(tmp_path / "data")) as store:
+        monkeypatch.setenv("CORP_SECRET_KEY", "initial test master")
+        store.set_setting("GROQ_API_KEY", "protected")
+        store.db.execute(
+            "INSERT INTO settings (key, value, secret, updated_at) VALUES (?, ?, 1, 0)",
+            ("ANTHROPIC_API_KEY", "old cleartext"),
+        )
+        store.db.commit()
+        monkeypatch.setenv("CORP_SECRET_KEY", "wrong test master")
+        with pytest.raises(RuntimeError, match="could not decrypt"):
+            store.rewrite_secrets(to_encrypted=True)
+        assert not {row["key"]: row["encrypted"] for row in store.secret_rows()}[
+            "ANTHROPIC_API_KEY"
+        ]
+        monkeypatch.setenv("CORP_SECRET_KEY", "initial test master")
+        assert store.rewrite_secrets(to_encrypted=True) == ["ANTHROPIC_API_KEY"]
+        assert store.get_setting("ANTHROPIC_API_KEY") == "old cleartext"

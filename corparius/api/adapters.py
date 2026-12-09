@@ -33,7 +33,7 @@ from ..app import overview as app_overview
 from ..app import publish as app_publish
 from ..app import runs as app_runs
 from ..app import settings as app_settings
-from ..config import cfg, settings_spec
+from ..config import cfg, secretbox, settings_spec
 from ..config.provider_table import OPENAI_COMPAT_PROVIDERS
 from ..kernel import dotenv, i18n, paths
 from ..orchestrator import Runtime
@@ -573,6 +573,8 @@ def persist(ui: UiState, values: dict[str, str], unset: list[str] | None = None)
         return app_settings.persist(ui.store(), ui.env_file, values, unset)
     except dotenv.LineBreakRefused as exc:
         raise RequestRefused(400, str(exc)) from exc
+    except secretbox.StorageRefused as exc:
+        raise RequestRefused(409, str(exc)) from exc
 
 
 def set_env(ui: UiState, values: dict) -> dict:

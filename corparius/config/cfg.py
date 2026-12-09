@@ -100,6 +100,30 @@ def _bootstrap(name: str, default: str = "") -> str:
     return _dotenv_layer().get(name, default)
 
 
+def external_secret_key() -> str:
+    """Resolve the master key provided by the service launcher or its secret mount."""
+    key = os.environ.get("CORP_SECRET_KEY", "").strip()
+    if key:
+        return key
+    filename = os.environ.get("CORP_SECRET_KEY_FILE")
+    if filename:
+        try:
+            path = Path(filename).resolve()
+            data = Path(_bootstrap("CORP_DATA_PATH", paths.default_data_dir())).resolve()
+            if path.is_relative_to(data) or path.is_relative_to(paths.user_home().resolve()):
+                return ""
+            return path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            return ""
+    return ""
+
+
+def secret_key() -> str:
+    if "CORP_SECRET_KEY" in os.environ or "CORP_SECRET_KEY_FILE" in os.environ:
+        return external_secret_key()
+    return _dotenv_layer().get("CORP_SECRET_KEY", "").strip()
+
+
 def _db_layer() -> dict[str, str]:
     """Layer 2, from `config/store_layer.py`.
 
@@ -110,7 +134,7 @@ def _db_layer() -> dict[str, str]:
     """
     return store_layer.read(
         _bootstrap("CORP_DATA_PATH", paths.default_data_dir()),
-        _bootstrap("CORP_SECRET_KEY").strip(),
+        secret_key(),
     )
 
 

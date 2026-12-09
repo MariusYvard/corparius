@@ -56,19 +56,24 @@ def test_turning_encryption_on_rewrites_what_is_already_stored(home, monkeypatch
     from corparius.config import cfg
 
     store = Store(str(home / "data"))
-    store.set_setting("GROQ_API_KEY", SECRET, secret=True)
+    store.db.execute(
+        "INSERT INTO settings (key, value, secret, updated_at) VALUES (?, ?, 1, 0)",
+        ("GROQ_API_KEY", SECRET),
+    )
+    store.db.commit()
     assert store.secret_rows() == [{"key": "GROQ_API_KEY", "encrypted": False, "empty": False}]
+    assert store.get_setting("GROQ_API_KEY") == ""
 
     monkeypatch.setenv("CORP_SECRET_KEY", "a phrase")
     cfg.invalidate()
     assert store.rewrite_secrets(to_encrypted=True) == ["GROQ_API_KEY"]
     assert store.secret_rows()[0]["encrypted"] is True
     assert store.get_setting("GROQ_API_KEY") == SECRET, "and it still reads back"
+    assert SECRET.encode() not in Path(store.path).read_bytes()
     store.close()
 
 
-def test_encryption_is_reversible_so_turning_it_on_is_not_a_trap(home, monkeypatch):
-    """A one-way door is a door nobody opens."""
+def test_provider_encryption_cannot_be_downgraded(home, monkeypatch):
     pytest.importorskip("cryptography")
     from corparius.config import cfg
 
@@ -77,8 +82,9 @@ def test_encryption_is_reversible_so_turning_it_on_is_not_a_trap(home, monkeypat
     store = Store(str(home / "data"))
     store.set_setting("GROQ_API_KEY", SECRET, secret=True)
     assert store.secret_rows()[0]["encrypted"] is True
-    assert store.rewrite_secrets(to_encrypted=False) == ["GROQ_API_KEY"]
-    assert store.secret_rows()[0]["encrypted"] is False
+    with pytest.raises(ValueError, match="cannot be converted"):
+        store.rewrite_secrets(to_encrypted=False)
+    assert store.secret_rows()[0]["encrypted"] is True
     assert store.get_setting("GROQ_API_KEY") == SECRET
     store.close()
 

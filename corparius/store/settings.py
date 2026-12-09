@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 
+from ..config.provider_table import LLM_API_KEYS
 from .base import Connected, _locked
 
 
@@ -12,25 +13,30 @@ class SettingsMixin(Connected):
     # second layer of corparius/cfg.py, under the real process environment.
     @_locked
     def all_settings(self) -> dict[str, str]:
-        from ..config import secretbox
+        from ..config import cfg, store_layer
 
         rows = self.db.execute("SELECT key, value FROM settings").fetchall()
-        return {r["key"]: secretbox.decrypt_safe(r["value"]) for r in rows}
+        key = cfg.secret_key()
+        return {r["key"]: store_layer.decode_setting(r["key"], r["value"], key) for r in rows}
 
     @_locked
     def get_setting(self, key) -> str | None:
-        from ..config import secretbox
+        from ..config import cfg, store_layer
 
         row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-        return secretbox.decrypt_safe(row["value"]) if row else None
+        return store_layer.decode_setting(key, row["value"], cfg.secret_key()) if row else None
 
     @_locked
     def set_setting(self, key, value, secret: bool = False) -> None:
-        # Secret values are encrypted at rest when CORP_SECRET_KEY is set;
-        # encrypt() is a no-op otherwise, so plaintext stays the default.
-        if secret:
-            from ..config import secretbox
+        from ..config import secretbox
 
+        if key in LLM_API_KEYS:
+            secret = True
+            if value:
+                from ..kernel import crypto
+
+                value = crypto.encrypt(value, secretbox.require_external_key())
+        elif secret:
             value = secretbox.encrypt(value)
         self.db.execute(
             "INSERT OR REPLACE INTO settings (key, value, secret, updated_at) VALUES (?,?,?,?)",
@@ -84,21 +90,39 @@ class SettingsMixin(Connected):
         """
         from ..config import secretbox
 
-        changed: list[str] = []
-        for row in self.secret_rows.__wrapped__(self):  # already holding the lock
+        rows = self.secret_rows.__wrapped__(self)  # already holding the lock
+        provider_rows = [r for r in rows if not r["empty"] and r["key"] in LLM_API_KEYS]
+        if provider_rows and not to_encrypted:
+            raise secretbox.StorageRefused("LLM API keys cannot be converted to plaintext.")
+        if provider_rows:
+            secretbox.require_external_key()
+
+        updates: list[tuple[str, float, str, str]] = []
+        for row in rows:
             if row["empty"]:
-                continue
-            if row["encrypted"] == to_encrypted:
                 continue
             stored = self.db.execute(
                 "SELECT value FROM settings WHERE key=?", (row["key"],)
             ).fetchone()["value"]
+            if row["encrypted"] and to_encrypted:
+                secretbox.decrypt(stored)
+            if row["encrypted"] == to_encrypted:
+                continue
             plain = secretbox.decrypt(stored) if secretbox.is_encrypted(stored) else stored
             value = secretbox.encrypt(plain) if to_encrypted else plain
-            self.db.execute(
-                "UPDATE settings SET value=?, secret=1, updated_at=? WHERE key=?",
-                (value, time.time(), row["key"]),
+            updates.append((value, time.time(), row["key"], stored))
+        with self.db:
+            updated = self.db.executemany(
+                "UPDATE settings SET value=?, secret=1, updated_at=? WHERE key=? AND value=?",
+                updates,
             )
-            changed.append(row["key"])
-        self.db.commit()
-        return changed
+            if updated.rowcount != len(updates):
+                raise secretbox.StorageRefused("Settings changed during migration. Retry.")
+        if to_encrypted:
+            checkpoint = self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            if checkpoint[0]:
+                raise secretbox.StorageRefused(
+                    "The settings are encrypted. Stop other Corparius processes and retry "
+                    "to finish clearing the SQLite journal."
+                )
+        return [key for _, _, key, _ in updates]

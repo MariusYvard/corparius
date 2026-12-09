@@ -139,7 +139,8 @@ def test_the_ollama_read_answers_the_cached_measurement(server):
 # --- the write, sharing the fix from the sixth divergence ------------------------
 
 
-def test_saving_a_key_reports_it_set_without_returning_it(server):
+def test_saving_a_key_reports_it_set_without_returning_it(server, monkeypatch):
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
     status, data = _call(
         server, "POST", "/api/v1/providers", {"values": {"GROQ_API_KEY": "  gsk-secret  "}}
     )
@@ -147,6 +148,22 @@ def test_saving_a_key_reports_it_set_without_returning_it(server):
     groq = next(p for p in data["providers"] if p["name"] == "groq")
     assert groq["key_set"] is True
     assert "gsk-secret" not in json.dumps(data), "the answer must not echo the credential"
+
+
+def test_missing_master_key_rejects_the_whole_provider_write(server, monkeypatch):
+    monkeypatch.delenv("CORP_SECRET_KEY", raising=False)
+    monkeypatch.delenv("CORP_SECRET_KEY_FILE", raising=False)
+    status, data = _call(
+        server,
+        "POST",
+        "/api/v1/providers",
+        {"values": {"OPENAI_API_KEY": "synthetic-key", "CORP_TRIVIAL_MODEL": "openai:sample"}},
+    )
+    assert status == 409
+    assert "synthetic-key" not in json.dumps(data)
+    from corparius.config import cfg
+
+    assert cfg.get("CORP_TRIVIAL_MODEL") != "openai:sample"
 
 
 def test_the_write_coerces_a_registry_field_here_too(server):

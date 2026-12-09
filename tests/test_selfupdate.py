@@ -41,7 +41,9 @@ def frozen(tmp_path, monkeypatch):
     (home / "companies" / "acme" / "company.yaml").write_text("slug: acme\nname: Acme\n", "utf-8")
     (home / "companies" / "acme" / "leads.csv").write_text("email\na@b.c\n", "utf-8")
     (home / "data").mkdir()
-    (home / "data" / "corparius.sqlite").write_bytes(b"a store with a year of work in it")
+    from corparius.store import Store
+
+    Store(str(home / "data")).close()
 
     monkeypatch.setattr(selfupdate.paths, "is_frozen", lambda: True)
     monkeypatch.setattr(selfupdate.paths, "user_home", lambda: home)
@@ -289,13 +291,12 @@ def test_the_providers_stay_connected_across_an_update(frozen, monkeypatch):
     from corparius.store import Store
 
     home = frozen["home"]
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
     (home / ".env").write_text(
         "CORP_LLM_MOCK=false\nCORP_CLOUD_ENABLED=true\n"
         "OPENROUTER_API_KEY=sk-or-test\nCORP_TRIVIAL_MODEL=openrouter:free-model\n",
         encoding="utf-8",
     )
-    # The fixture writes a placeholder there; this test needs a real database.
-    (home / "data" / "corparius.sqlite").unlink()
     store = Store(str(home / "data"))
     store.set_setting("GROQ_API_KEY", "gsk-saved-from-the-console")
     store.set_setting("CORP_HARD_MODEL", "groq:llama")

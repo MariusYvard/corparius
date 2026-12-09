@@ -284,11 +284,10 @@ accepting an edit that would do nothing. Bootstrap keys (`CORP_DATA_PATH`,
 `CORP_LOG_LEVEL`, `CORP_UI_HOST`, `CORP_UI_PORT`, `CORP_UI_TOKEN`) must be readable
 before the database opens, so they live in `.env` and apply on restart.
 
-Keys saved from the console land in `data/corparius.sqlite`, in the clear by
-default, which the panel and the doctor both say. `corparius secrets on` encrypts
-them at rest; `CORP_SECRET_KEY` is the passphrase and is a bootstrap key, so it
-never lives in the database it protects. A backup zip never carries a plaintext
-secret either way.
+LLM API keys saved in the console are encrypted in SQLite. Supply the master
+key through the service environment or a mounted secret file outside the data
+directory. Follow the [security guide](docs/securite.md#secrets-au-repos) to
+migrate credentials from earlier versions.
 
 ## Structure
 

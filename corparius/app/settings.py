@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 
 from ..config import cfg, settings_spec
+from ..config.provider_table import LLM_API_KEYS
 from ..kernel import dotenv
 
 SECRET_VARS = settings_spec.SECRETS
@@ -60,6 +61,14 @@ def persist(
     environment, which need a restart, and whether the stored secrets were rewritten.
     """
     unset = unset or []
+    if any(values.get(name) for name in LLM_API_KEYS):
+        from ..config import secretbox
+
+        secretbox.require_external_key()
+    if "CORP_SECRET_KEY" in values or "CORP_SECRET_KEY" in unset:
+        from ..config import secretbox
+
+        raise secretbox.StorageRefused("Configure the master key outside Corparius.")
     boot = {k: v for k, v in values.items() if k in cfg.BOOTSTRAP}
     stored = {k: v for k, v in values.items() if k not in cfg.BOOTSTRAP}
     if boot:
@@ -73,22 +82,6 @@ def persist(
             dotenv.merge_into(env_file, {k: "" for k in unset if k in cfg.BOOTSTRAP})
     cfg.invalidate()
     meta: dict = {}
-    # Setting or clearing the passphrase has to rewrite what is already stored, exactly as
-    # `corparius secrets on` does. Without this the field looked like it encrypted the
-    # operator's keys and only affected the next write — the trap that made the setting mean
-    # less than it said.
-    if "CORP_SECRET_KEY" in values or "CORP_SECRET_KEY" in unset:
-        from ..config import secretbox
-
-        try:
-            changed = store.rewrite_secrets(to_encrypted=secretbox.enabled())
-        except Exception:  # noqa: BLE001 - a wrong passphrase must not take down the caller
-            meta["secrets_error"] = (
-                "The stored secrets could not be rewritten with that passphrase. "
-                "It has to be the one they were encrypted with."
-            )
-        else:
-            meta["secrets_rewritten"] = sorted(changed)
     shadowed = [k for k in list(values) + unset if os.environ.get(k) is not None]
     if shadowed:
         meta["shadowed"] = sorted(shadowed)

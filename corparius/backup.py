@@ -119,6 +119,8 @@ def _snapshot_store(source: Path, destination: Path, keep_secrets: bool, redacte
     try:
         src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error:
+        if not keep_secrets:
+            raise
         # Not a database this build can open. Carry the bytes rather than drop
         # the store: an archive quietly missing it is the failure this whole
         # module exists to prevent, and a file SQLite refuses to read is not a
@@ -131,6 +133,8 @@ def _snapshot_store(source: Path, destination: Path, keep_secrets: bool, redacte
             try:
                 src.backup(dst)
             except sqlite3.DatabaseError:
+                if not keep_secrets:
+                    raise
                 dst.close()
                 destination.unlink(missing_ok=True)
                 shutil.copyfile(source, destination)
@@ -138,10 +142,13 @@ def _snapshot_store(source: Path, destination: Path, keep_secrets: bool, redacte
             if keep_secrets:
                 return
             dst.row_factory = sqlite3.Row
-            try:
-                rows = dst.execute("SELECT key, value, secret FROM settings").fetchall()
-            except sqlite3.DatabaseError:
-                return  # no settings table yet: nothing to redact
+            table = dst.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'"
+            ).fetchone()
+            if table is None:
+                return
+            dst.execute("PRAGMA secure_delete=ON")
+            rows = dst.execute("SELECT key, value, secret FROM settings").fetchall()
             names = _secret_names()
             for row in rows:
                 value = row["value"] or ""
@@ -151,6 +158,7 @@ def _snapshot_store(source: Path, destination: Path, keep_secrets: bool, redacte
                 dst.execute("UPDATE settings SET value=? WHERE key=?", (BLANK, row["key"]))
                 redacted.append(row["key"])
             dst.commit()
+            dst.execute("VACUUM")
         finally:
             dst.close()
     finally:

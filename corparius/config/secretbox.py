@@ -1,9 +1,8 @@
 """Opt-in encryption of secrets at rest: the policy half. Rank 1.
 
-By default corparius stores API keys in the clear in the SQLite store, which the doctor
-flags. Set CORP_SECRET_KEY (a passphrase) to encrypt the secret settings at rest instead. It
-is off by default so the offline mock mode needs no extra dependency; turning it on requires
-the `cryptography` package (see requirements-secrets.txt).
+LLM API keys require an external master key and the `cryptography` package.
+Other secret settings retain optional at-rest encryption. Offline mock mode
+can run with an empty credential store.
 
 The cryptography itself lives in `kernel/crypto.py`, which takes a passphrase as an argument
 and imports nothing of ours. This module is the half that has opinions: where the passphrase
@@ -40,7 +39,23 @@ __all__ = [
 
 
 def _passphrase() -> str:
-    return cfg.get("CORP_SECRET_KEY", "").strip()
+    return cfg.secret_key()
+
+
+class StorageRefused(ValueError):
+    """A provider credential could not be stored securely."""
+
+
+def require_external_key() -> str:
+    key = cfg.external_secret_key()
+    if not key:
+        raise StorageRefused(
+            "Configure CORP_SECRET_KEY or mount CORP_SECRET_KEY_FILE outside the Corparius data, "
+            "then restart before saving an LLM API key."
+        )
+    if not available():
+        raise StorageRefused("Install corparius[secrets] before saving an LLM API key.")
+    return key
 
 
 def enabled() -> bool:

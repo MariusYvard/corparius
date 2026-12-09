@@ -80,7 +80,8 @@ def test_the_two_classes_of_writable_key_partition_the_writable_set():
     # Chrome, Brave or Chromium by itself — and settable because "found automatically" needs an
     # override for the machine where the search misses, and because the alternative is telling
     # somebody to edit a file by hand.
-    assert len(writable) == 111 and len(registry) == 83 and len(app_settings.CREDENTIALS) == 28
+    assert len(writable) == 110 and len(registry) == 82 and len(app_settings.CREDENTIALS) == 28
+    assert "CORP_SECRET_KEY" not in writable
 
 
 def test_the_host_allow_list_is_in_neither_class():
@@ -130,7 +131,8 @@ def test_the_providers_route_now_refuses_what_the_settings_route_refuses(bench):
     )
 
 
-def test_a_good_value_still_goes_through_the_providers_route(bench):
+def test_a_good_value_still_goes_through_the_providers_route(bench, monkeypatch):
+    monkeypatch.setenv("CORP_SECRET_KEY", "synthetic master key")
     from corparius.api import adapters, state
 
     store, env = bench

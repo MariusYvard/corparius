@@ -152,6 +152,11 @@ OPENAI_COMPAT_PROVIDERS: dict[str, dict] = {
 }
 
 
+LLM_API_KEYS = frozenset(spec["key_env"] for spec in OPENAI_COMPAT_PROVIDERS.values()) | {
+    "ANTHROPIC_API_KEY"
+}
+
+
 def split_target(model_str: str) -> tuple[str, str]:
     """Split a tier model into (target, name). "cloud:x" -> ("cloud", "x") and
     "groq:x" -> ("groq", "x") for any registered provider. A bare name or an

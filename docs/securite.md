@@ -88,29 +88,48 @@ Ce que ça ne couvre pas : une injection réussie peut toujours faire écrire un
 
 ## Secrets au repos
 
-Par défaut, les clés API et jetons enregistrés depuis la console sont stockés en clair dans la base SQLite (`data/corparius.sqlite`), et le doctor le signale. Sur les systèmes POSIX, corparius pose des permissions propriétaire-seul (dossier `0700`, base `0600`) ; sous Windows, `%LOCALAPPDATA%` est déjà propre au compte. Traitez ce fichier comme un mot de passe.
+La console accepte d'enregistrer une clé API LLM uniquement si Corparius dispose
+d'une clé maîtresse fournie par le service qui le démarre. Les valeurs sont
+chiffrées dans SQLite avec Fernet et une clé dérivée par scrypt. Le panneau
+Fournisseurs expose l'état de configuration, sans renvoyer les valeurs.
 
-**Les sauvegardes, elles, n'en contiennent jamais.** `corparius backup` archive une *copie* du store dans laquelle chaque secret en clair a été vidé, et un `.env` dont les valeurs secrètes le sont aussi ; `REDACTED.txt` en liste les **noms** pour dire quoi ressaisir. Le store vivant n'est pas touché. Une archive peut donc aller sur un NAS, dans un mail ou dans un dépôt privé — un dépôt devient public par accident plus souvent qu'un portable ne meurt.
+Sur un poste, conservez la clé maîtresse dans le coffre du système ou dans un
+gestionnaire de secrets et injectez-la dans le processus sous le nom
+`CORP_SECRET_KEY`. Sur un serveur, le service peut définir
+`CORP_SECRET_KEY_FILE` avec le chemin d'un fichier de secret monté en lecture
+seule, hors du dossier Corparius et du volume de données, par exemple
+`/run/secrets/corparius-master-key`. Choisissez une valeur aléatoire forte et
+conservez-la indépendamment des sauvegardes. Une installation Python qui
+enregistre des clés doit installer l'extra `corparius[secrets]`.
 
-`corparius backup --with-secrets` conserve les clés en clair, pour une copie de reprise sur disque chiffré. Il faut le demander explicitement, et la commande annonce ce qu'elle vient de produire. La console, elle, ne propose que l'archive sûre : un clic dans un navigateur ne doit pas pouvoir fabriquer un fichier qui est un mot de passe.
+Les clés fournisseurs peuvent aussi être injectées directement par le service
+qui démarre Corparius. Les anciennes configurations manuelles dans `.env`
+restent lisibles. Déplacez ces valeurs vers le gestionnaire de secrets si vous
+utilisez encore ce mode de configuration.
 
-Pour chiffrer ces secrets au repos :
+### Migrer une base existante
 
-```bash
-corparius secrets status   # ce qui est stocké, et ce qui est chiffré
-corparius secrets on       # génère la phrase, l'écrit, et rechiffre l'existant
-corparius secrets off      # redéchiffre : ce n'est pas une porte à sens unique
-```
+1. Arrêtez la console. Si la base est déjà chiffrée, fournissez la même clé
+   maîtresse qu'avant via le service ou le fichier de secret. Pour une base en
+   clair, choisissez une nouvelle clé maîtresse.
+2. Exécutez `corparius secrets on` dans le même environnement. La commande
+   chiffre les anciennes clés en une transaction et efface l'ancienne valeur de
+   la clé maîtresse dans `.env` après validation. Elle affiche des décomptes.
+3. Vérifiez avec `corparius secrets status`, puis redémarrez Corparius.
 
-`on` fait la chose que définir la variable à la main ne faisait pas : **rechiffrer ce qui est déjà stocké**. Sans ça, `CORP_SECRET_KEY` ne protégeait que la prochaine écriture, donc quelqu'un qui croyait l'avoir activé gardait toutes ses clés en clair — et ses sauvegardes continuaient à les vider. La console fait la même migration quand on y écrit le champ.
+Jusqu'à cette migration, les anciennes clés en clair dans SQLite restent
+présentes dans la base et sont ignorées pour les appels LLM. La commande
+`corparius secrets off` refuse de convertir les clés LLM en clair. Les copies
+de la base, sauvegardes et journaux produits avant la migration peuvent encore
+contenir les anciennes clés. Renouvelez les clés concernées si ces copies ont
+pu être exposées.
 
-La phrase générée n'est affichée **qu'une fois**. Mettez-la dans un gestionnaire de mots de passe : c'est la seule copie qui ouvre vos secrets chiffrés, et une sauvegarde ne la contient jamais.
-
-Pour chiffrer ces secrets au repos, définissez `CORP_SECRET_KEY` (une phrase secrète). Les réglages marqués secrets sont alors chiffrés dans la base et dans les sauvegardes, via le paquet `cryptography` (`pip install -r requirements-secrets.txt`). Le chiffrement est **désactivé par défaut** pour que le mode mock hors-ligne n'exige aucune dépendance. La clé est dérivée de la phrase secrète par scrypt ; les valeurs chiffrées portent un préfixe `enc:v1:`, et les valeurs en clair déjà présentes restent lisibles jusqu'à leur prochaine écriture.
-
-Propriété importante : `CORP_SECRET_KEY` est une clé de démarrage, écrite dans `.env` (ou l'environnement), **jamais dans la base** — sinon il faudrait la base pour se déchiffrer elle-même. `.env` **est** désormais archivé, mais `CORP_SECRET_KEY` fait partie des valeurs vidées : une sauvegarde volée contient donc le coffre chiffré et jamais la phrase qui l'ouvre. C'est la première chose à vérifier après avoir mis `.env` dans l'archive, pas la dernière, et un test la tient. En contrepartie : perdez la phrase et les secrets chiffrés sont irrécupérables. Effectif au redémarrage.
-
-C'est aussi ce que `CORP_SECRET_KEY` **achète** : avec le chiffrement au repos, les secrets voyagent chiffrés au lieu d'être vidés, donc la sauvegarde restaure l'installation entière. Sans lui, elle restaure tout sauf les clés. Vérifié de bout en bout : chiffrement activé, sauvegarde, données détruites, `corparius restore` — la clé revient, et `REDACTED.txt` annonce « No secret had to be blanked ».
+Une sauvegarde standard conserve les valeurs chiffrées et filtre les anciens
+champs secrets en clair. Une base illisible fait échouer cette sauvegarde.
+`corparius backup --with-secrets` reste un export explicite destiné à une
+destination protégée. La phrase maîtresse doit être fournie séparément à la
+restauration. Le processus Corparius doit pouvoir déchiffrer ses clés pour appeler
+les fournisseurs. Le chiffrement de SQLite protège la copie au repos.
 
 ## Restaurer
 

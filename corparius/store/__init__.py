@@ -126,6 +126,7 @@ class Store(
         # Python's sqlite3 already applies a 5s busy timeout via connect(timeout=5.0);
         # setting it explicitly keeps that from silently changing under us.
         self.db.execute("PRAGMA busy_timeout=5000")
+        self.db.execute("PRAGMA secure_delete=ON")
 
     @_locked
     def _migrate(self) -> None:

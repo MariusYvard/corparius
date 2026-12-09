@@ -92,8 +92,9 @@ class ApprovalsMixin(Connected):
     @_locked
     def set_approval_status(self, approval_id, status, note="") -> bool:
         cur = self.db.execute(
-            "UPDATE approvals SET status=?, note=? WHERE id=? AND status='pending'",
-            (status, note, approval_id),
+            "UPDATE approvals SET status=?, note=? WHERE id=?"
+            " AND (status='pending' OR (status='approved' AND ?='rejected'))",
+            (status, note, approval_id, status),
         )
         self.db.commit()
         return cur.rowcount > 0

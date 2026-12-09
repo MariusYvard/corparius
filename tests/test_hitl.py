@@ -81,6 +81,7 @@ def test_approval_is_bound_to_the_whole_draft_and_consumed_once(tmp_path):
     assert gate.execute("t", "finance", tool, None, approved_draft, parameters).ok
     assert gate.store.get_approval(original.approval_id)["status"] == "consumed"
     assert not gate.store.set_approval_status(original.approval_id, "approved")
+    assert not gate.store.set_approval_status(original.approval_id, "rejected")
     assert gate.execute("t", "finance", tool, None, approved_draft, parameters).pending
     assert tool.ran == 1
 

@@ -74,6 +74,71 @@ def _call(srv, method, path, body=None, headers=None):
     return out
 
 
+def test_refonte_routes_keep_credentials_scope_and_checkpoint_contracts(server):
+    import base64
+
+    read_token = server.RequestHandlerClass.state.store().pair_client("viewer")["token"]
+    reader = {"Authorization": f"Bearer {read_token}"}
+    operator = {"X-Corp-Token": "shared-bootstrap"}
+
+    def request(method, path, body=None, headers=operator):
+        status, _headers, payload = _call(server, method, "/api/v1/" + path, body, headers)
+        return status, payload
+
+    for path in (
+        "practice",
+        "evaluation",
+        "deliverables?company=example",
+        "processes?company=example",
+    ):
+        assert request("GET", path, headers={})[0] == 401
+        assert request("GET", path, headers=reader)[0] == 200
+    for path, body in (
+        ("practice", {"action": "create", "version": 0}),
+        ("evaluation", {"mode": "fixture"}),
+        ("deliverables", {"company": "example", "path": "notes.md"}),
+        ("processes", {"company": "example", "action": "start", "id": "unknown"}),
+    ):
+        assert request("POST", path, body, reader)[0] == 403
+        assert (
+            request("POST", path, body, {**operator, "Origin": "https://example.invalid"})[0] == 403
+        )
+
+    status, checkpoint = request("POST", "practice", {"action": "create", "version": 0})
+    assert status == 200 and checkpoint["stage"] == "ready"
+    assert request("POST", "practice", {"action": "run", "version": 0})[0] == 409
+    assert request("POST", "practice", {"action": "run", "version": "1"})[0] == 400
+    status, report = request("POST", "evaluation", {"mode": "fixture"})
+    assert status == 200 and report["report"]["status"] == "passed"
+    assert request("POST", "evaluation", {"mode": "local"})[0] == 400
+
+    data = base64.b64encode(b"Workshop starts at 10:00.").decode()
+    assert (
+        request("POST", "documents", {"company": "example", "name": "notes.md", "data": data})[0]
+        == 200
+    )
+    status, payload = request("POST", "deliverables", {"company": "example", "path": "notes.md"})
+    assert status == 200 and payload["deliverable"]["state"] == "done"
+    brief = payload["deliverable"]
+    assert request("POST", "deliverables", {"company": "example", "path": "missing.md"})[0] == 400
+    assert request("POST", "deliverables", {"company": "example"})[0] == 400
+    assert request("GET", "deliverables?company=unknown")[0] == 404
+
+    status, flow = request(
+        "POST", "processes", {"company": "example", "action": "start", "id": brief["id"]}
+    )
+    assert status == 200
+    operation = {
+        "company": "example",
+        "action": "approve",
+        "id": flow["process"]["id"],
+        "version": 1,
+    }
+    assert request("POST", "processes", operation)[0] == 200
+    assert request("POST", "processes", operation)[0] == 409
+    assert request("POST", "processes", dict(operation, version="1"))[0] == 400
+
+
 def _pair(srv, name="a phone", scope=clients_store.READ):
     return srv.RequestHandlerClass.state.store().pair_client(name, scope)
 

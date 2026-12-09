@@ -552,8 +552,10 @@ def test_the_frozen_launcher_still_serves_the_console_with_no_command(monkeypatc
         sys.path.pop(0)
 
     served = {}
+    opened = []
     monkeypatch.setattr(launcher, "_prepare_home", lambda: None)
     monkeypatch.setattr(launcher, "_announce_update", lambda: None)
+    monkeypatch.setattr(launcher.webbrowser, "open", opened.append)
     monkeypatch.setattr("corparius.doctor.main", lambda quiet=False: 0)
     monkeypatch.setattr("corparius.api.serve", lambda s: served.setdefault("served", True) or 0)
 
@@ -566,6 +568,7 @@ def test_the_frozen_launcher_still_serves_the_console_with_no_command(monkeypatc
         monkeypatch.setattr(_sys, "argv", argv)
         launcher.main()
         assert served.get("served"), argv
+    assert len(opened) == 1
 
 
 def test_the_frozen_launcher_survives_a_codepage_that_cannot_encode_its_output(monkeypatch):

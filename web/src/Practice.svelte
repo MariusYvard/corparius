@@ -69,7 +69,7 @@
         </dl>
         <blockquote>{t("practice.message")}</blockquote>
         {#if finished}
-          <p role="status">{t(stage === "approved" ? "practice.approved" : "practice.rejected")}</p>
+          <p role="status">{stage === "approved" ? t("practice.approved") : t("practice.rejected")}</p>
         {/if}
       {/if}
     </div>

@@ -15,7 +15,7 @@ def smoke(port: int, previous_run: str = "") -> dict:
 
     def load(path, body=None):
         data = json.dumps(body).encode() if body is not None else None
-        headers = {"Content-Type": "application/json"} if data is not None else {}
+        headers = {"Content-Type": "application/json", "Origin": base} if data is not None else {}
         with client.open(Request(base + path, data=data, headers=headers), timeout=15) as response:
             return response.read()
 

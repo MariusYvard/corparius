@@ -109,13 +109,25 @@ utilisez encore ce mode de configuration.
 
 ### Migrer une base existante
 
-1. Arrêtez la console. Si la base est déjà chiffrée, fournissez la même clé
+1. Arrêtez la console. Utilisez la nouvelle version avec le même dossier de
+   données. Si la base est déjà chiffrée, fournissez la même clé
    maîtresse qu'avant via le service ou le fichier de secret. Pour une base en
    clair, choisissez une nouvelle clé maîtresse.
 2. Exécutez `corparius secrets on` dans le même environnement. La commande
    chiffre les anciennes clés en une transaction et efface l'ancienne valeur de
    la clé maîtresse dans `.env` après validation. Elle affiche des décomptes.
 3. Vérifiez avec `corparius secrets status`, puis redémarrez Corparius.
+
+Si vous utilisez un binaire autonome, remplacez `corparius` par son chemin
+dans les deux commandes. Lancez-les depuis le terminal où la clé maîtresse
+est fournie.
+
+| Installation | Commande de migration |
+| --- | --- |
+| Windows x64, PowerShell | `.\corparius-windows-x64.exe secrets on` |
+| Linux x64 | `./corparius-linux-x64 secrets on` |
+| macOS Intel ou Apple Silicon, archive extraite | `./corparius.app/Contents/MacOS/corparius secrets on` |
+| Paquet Python | `corparius secrets on` |
 
 Jusqu'à cette migration, les anciennes clés en clair dans SQLite restent
 présentes dans la base et sont ignorées pour les appels LLM. La commande

@@ -6,6 +6,27 @@ there had never been a release to mark them against, and marking them after
 the fact is more honest than leaving a released changelog claiming nothing
 was released.
 
+## 0.6.1 — clés API chiffrées et agents avec LangChain
+
+- Les clés API LLM enregistrées dans la console sont chiffrées dans SQLite.
+  Corparius exige une clé maîtresse fournie par le processus de lancement ou
+  par un fichier de secret monté hors de ses données.
+- LangChain Core compose les messages et exécute les chaînes de génération.
+  Corparius conserve le routage, la validation des sorties et les approbations.
+
+### Migrer depuis la v0.6.0
+
+1. Arrêtez Corparius. Fournissez la clé maîtresse via `CORP_SECRET_KEY` ou
+   `CORP_SECRET_KEY_FILE`. Si la base est déjà chiffrée, reprenez la clé existante.
+2. Avec la v0.6.1 et le même dossier de données, lancez `corparius secrets on`.
+   Les anciennes clés en clair dans SQLite deviennent utilisables après cette migration.
+3. Contrôlez avec `corparius secrets status`, puis redémarrez Corparius avec
+   la même clé maîtresse. Déplacez séparément les clés fournisseur que vous
+   aviez saisies à la main dans `.env`.
+
+Le guide donne les commandes pour les binaires Windows, Linux et macOS, ainsi
+que les précautions pour les anciennes copies de la base.
+
 ## 0.6.0 — parcours guidé et suivi des exécutions
 
 - Essayez un premier cycle sur une entreprise fictive sans clé API. Le parcours

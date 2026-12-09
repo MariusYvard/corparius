@@ -1,12 +1,12 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Self-hosted framework for autonomous AI micro-companies",
   "homepage": "https://github.com/MariusYvard/corparius",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/MariusYvard/corparius/releases/download/v0.6.0/corparius-windows-x64.exe",
-      "hash": "b9f68217d7dc0bca8e8e667f58681930a4c200272ac6373bc81d9de391ac779c",
+      "url": "https://github.com/MariusYvard/corparius/releases/download/v0.6.1/corparius-windows-x64.exe",
+      "hash": "211f69772761a7cfad1262d6146fa0d590748ed3028b5710786d0583b485a842",
       "bin": [
         [
           "corparius-windows-x64.exe",

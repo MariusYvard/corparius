@@ -1,12 +1,12 @@
 PackageIdentifier: MariusYvard.corparius
-PackageVersion: 0.6.0
+PackageVersion: 0.6.1
 InstallerType: portable
 Commands:
   - corparius
 ReleaseDate: 2026-12-09
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/MariusYvard/corparius/releases/download/v0.6.0/corparius-windows-x64.exe
-    InstallerSha256: b9f68217d7dc0bca8e8e667f58681930a4c200272ac6373bc81d9de391ac779c
+    InstallerUrl: https://github.com/MariusYvard/corparius/releases/download/v0.6.1/corparius-windows-x64.exe
+    InstallerSha256: 211f69772761a7cfad1262d6146fa0d590748ed3028b5710786d0583b485a842
 ManifestType: installer
 ManifestVersion: 1.6.0

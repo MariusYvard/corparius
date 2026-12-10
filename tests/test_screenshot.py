@@ -123,7 +123,8 @@ def test_a_page_becomes_a_picture_of_that_page(clean, tmp_path):
 def test_each_capture_uses_a_fresh_browser_profile(clean, tmp_path, monkeypatch):
     profiles = []
 
-    def fake_run(cmd, *, timeout):
+    def fake_run(cmd, *, timeout, file_output):
+        assert file_output
         profile_arg = next(arg for arg in cmd if arg.startswith("--user-data-dir="))
         profile = pathlib.Path(profile_arg.split("=", 1)[1])
         assert profile.is_dir()

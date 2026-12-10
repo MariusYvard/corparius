@@ -2,15 +2,15 @@
 # your own tap) once a release exists. Fill the two sha256 values from the
 # release's SHA256SUMS; `livecheck` keeps the version current afterwards.
 cask "corparius" do
-  version "0.6.2"
+  version "0.6.3"
   arch arm: "arm64", intel: "x64"
 
   on_arm do
-    sha256 "45ec1ab2321159aca3a5d183f55a79112c95d728bc92a9094f1bf49d837f99a3"
+    sha256 "1d4cb437b13126ec656232861589a3f9f1850131e882915222c5a32d8fcff499"
     url "https://github.com/MariusYvard/corparius/releases/download/v#{version}/corparius-macos-arm64.zip"
   end
   on_intel do
-    sha256 "cb7d6b510409e54f8112bb311352f1bf4cf2a3e5893517c96909f3471335e238"
+    sha256 "64f825e804449cb4f256c4a22fdb7c620f1c91532ca736fffa01a47594d08208"
     url "https://github.com/MariusYvard/corparius/releases/download/v#{version}/corparius-macos-x64.zip"
   end
 

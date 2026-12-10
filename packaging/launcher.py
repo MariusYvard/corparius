@@ -4,11 +4,11 @@
 Unlike start.py it does not create a virtualenv or install anything: the
 dependencies are baked into the binary. It prepares the writable home (a per-OS
 application-data folder, resolved by corparius/paths.py), seeds .env and the example
-company on first run, runs the doctor, then serves the operator console and
-opens the browser. From the user's point of view it behaves exactly like
-`python start.py`:
+company on first run and opens the operator console in a desktop window when
+the native renderer is bundled:
 
     corparius              # first run and every run after
+    corparius --browser
     corparius --no-browser
 """
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 import shutil
 import sys
 import webbrowser
+from importlib.util import find_spec
 
 
 def _never_crash_on_a_character() -> None:
@@ -89,8 +90,31 @@ def _announce_update() -> None:
         )
 
 
-def main() -> int:
+def _bundled_desktop() -> bool:
+    return bool(getattr(sys, "frozen", False) and find_spec("webview"))
+
+
+def _smoke_desktop() -> int:
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from smoke_desktop import smoke
+
+    renderer = {
+        "win32": "edgechromium",
+        "darwin": "wkwebview",
+        "linux": "qtwebengine",
+    }[sys.platform]
+    with TemporaryDirectory(prefix="corparius-desktop-") as directory:
+        smoke(Path(directory), renderer, launch=lambda: main([]))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
     _never_crash_on_a_character()
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--smoke-desktop"]:
+        return _smoke_desktop()
     _sweep_previous_build()
     _prepare_home()
     # A subcommand runs the CLI; nothing, or only flags, serves the console.
@@ -109,13 +133,18 @@ def main() -> int:
     # one step smaller: it was launching the console, discovering the port was
     # taken, and printing an error about a port to a person who asked for help.
     # `--no-browser` stays a console flag, because that is what it is for.
-    argv = sys.argv[1:]
     HELP = {"-h", "--help", "--version", "-V"}
     if argv and (not argv[0].startswith("-") or argv[0] in HELP):
         from corparius.cli import main as cli_main
 
         cli_main(argv)  # commands that fail raise SystemExit themselves
         return 0
+
+    if not argv and _bundled_desktop():
+        from corparius.cli.console import desktop_main
+
+        _announce_update()
+        return desktop_main()
 
     from corparius.api import serve
     from corparius.config.settings import Settings
@@ -129,7 +158,7 @@ def main() -> int:
         _log("mode: mock (offline, deterministic; no network, no keys, no spend)")
     url = f"http://{s.ui_host}:{s.ui_port}"
     _log(f"console starting on {url} (Ctrl+C to stop)")
-    if "--no-browser" not in sys.argv:
+    if "--no-browser" not in argv:
         try:
             webbrowser.open(url)
         except Exception:

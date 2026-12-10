@@ -16,15 +16,22 @@ Récupérez le fichier de votre système depuis la [dernière release](https://g
 | Système | Fichier | Ensuite |
 | --- | --- | --- |
 | Windows x64 | `corparius-windows-x64.exe` | double-cliquez |
-| macOS (Apple Silicon) | `corparius-macos-arm64.zip` | décompressez, puis clic-droit sur `corparius.app` → Ouvrir |
+| macOS (Apple Silicon, 15+) | `corparius-macos-arm64.zip` | décompressez, puis ouvrez `corparius.app` |
 | macOS (Intel, 15+) | `corparius-macos-x64.zip` | décompressez, puis clic-droit sur `corparius.app` → Ouvrir |
 | Linux x64 | `corparius-linux-x64` | `chmod +x corparius-linux-x64 && ./corparius-linux-x64` |
 
-Au premier lancement, corparius prépare son dossier de données, crée la société
-d'exemple, lance le doctor, puis ouvre la console dans votre navigateur sur
-`http://127.0.0.1:8600`. Une fenêtre de terminal reste ouverte et affiche les
-lignes `[corparius] …` : c'est voulu (transparence). Fermez-la ou faites Ctrl+C
-pour arrêter proprement.
+Au premier lancement, Corparius prépare le dossier de données, crée la société
+d’exemple et ouvre la console dans sa propre fenêtre. Le serveur écoute en
+boucle locale et s’arrête à la fermeture de la fenêtre. Utilisez `--browser`
+pour ouvrir la console dans le navigateur ou `--no-browser` pour démarrer
+seulement le serveur. L’exécutable inclut Python et la console précompilée.
+
+Sous Windows, le moteur s’appuie sur le [runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+Sous Linux, le binaire est construit sur Ubuntu 24.04 x64 et requiert une
+session graphique avec les bibliothèques système XCB et GL/EGL.
+
+L’onglet **Processus** contient le **Dossier de démonstration**. Voir le
+[parcours portfolio](workflows.md#dossier-portfolio).
 
 ### Avertissements de premier lancement (builds non signés)
 

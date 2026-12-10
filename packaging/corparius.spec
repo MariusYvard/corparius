@@ -17,11 +17,14 @@ excluded on purpose so the base binary stays small; they remain available on the
 source/pip and Docker paths.
 """
 import sys
+from importlib.util import find_spec
 from pathlib import Path
+from runpy import run_path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent   # packaging/ -> repository root
+VERSION = run_path(str(ROOT / "corparius" / "__init__.py"))["__version__"]
 
 datas = [
     # target dir "corparius" must match paths.page_file(), which looks for
@@ -49,10 +52,23 @@ datas = [
 # corparius modules are imported lazily in several places (orchestrator, sitegen,
 # deploy, backup, update_check...), so pull the whole package in explicitly.
 hiddenimports = collect_submodules("corparius")
+desktop = find_spec("webview") is not None
+if desktop:
+    datas += collect_data_files("webview", subdir="js")
+    hiddenimports.extend(
+        [
+            "webview",
+            {
+                "win32": "webview.platforms.winforms",
+                "darwin": "webview.platforms.cocoa",
+                "linux": "webview.platforms.qt",
+            }[sys.platform],
+        ]
+    )
 
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
-    pathex=[str(ROOT)],
+    pathex=[str(ROOT), str(ROOT / "packaging")],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
@@ -78,7 +94,8 @@ exe = EXE(
     upx=False,                 # UPX trips more antivirus heuristics than it saves
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,              # keep the [corparius] log visible; matches the project's transparency
+    console=True,              # preserve the CLI when an existing terminal invokes the binary
+    hide_console="hide-early" if desktop and sys.platform == "win32" else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,          # each CI runner builds for its own arch
@@ -92,6 +109,7 @@ if sys.platform == "darwin":
         name="corparius.app",
         icon=None,
         bundle_identifier="com.corparius.console",
+        version=VERSION,
         info_plist={
             "CFBundleName": "corparius",
             "CFBundleDisplayName": "corparius",

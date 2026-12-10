@@ -7,6 +7,7 @@ import os
 import threading
 import time
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -54,11 +55,12 @@ def _workflow(window) -> None:
     )
 
 
-def smoke(directory: Path, expected_renderer: str) -> None:
+def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | None = None) -> None:
     os.environ.update(
         CORP_HOME=str(directory),
         CORP_DATA_PATH=str(directory / "data"),
         CORP_UI_TOKEN="",
+        CORP_UI_PORT="0",
         CORP_LLM_MOCK="true",
         CORP_PLUGINS_ENABLED="false",
         CORP_UPDATE_CHECK="false",
@@ -108,7 +110,7 @@ def smoke(directory: Path, expected_renderer: str) -> None:
     watchdog.start()
     try:
         try:
-            status = main(["ui", "--desktop", "--port", "0"])
+            status = launch() if launch else main(["ui", "--desktop", "--port", "0"])
         except SystemExit as exc:
             status = exc.code
     finally:

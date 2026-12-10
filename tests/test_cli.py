@@ -571,6 +571,29 @@ def test_the_frozen_launcher_still_serves_the_console_with_no_command(monkeypatc
     assert len(opened) == 1
 
 
+def test_the_frozen_launcher_prefers_the_bundled_desktop(monkeypatch):
+    import sys as _sys
+
+    _sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
+    try:
+        import launcher
+    finally:
+        _sys.path.pop(0)
+
+    opened = []
+    monkeypatch.setattr(launcher, "_prepare_home", lambda: None)
+    monkeypatch.setattr(launcher, "_announce_update", lambda: None)
+    monkeypatch.setattr(launcher, "_bundled_desktop", lambda: True)
+    monkeypatch.setattr(launcher.webbrowser, "open", opened.append)
+    monkeypatch.setattr("corparius.cli.console.desktop_main", lambda: opened.append("desktop") or 0)
+    monkeypatch.setattr("corparius.api.serve", lambda _s: 0)
+    monkeypatch.setattr("corparius.doctor.main", lambda quiet=False: 0)
+    assert launcher.main([]) == 0
+    assert opened == ["desktop"]
+    assert launcher.main(["--browser"]) == 0
+    assert opened[1].startswith("http://")
+
+
 def test_the_frozen_launcher_survives_a_codepage_that_cannot_encode_its_output(monkeypatch):
     """A frozen build writes stdout in the machine's ANSI encoding, and the
     bootloader starts Python before PYTHONUTF8 or PYTHONIOENCODING could change

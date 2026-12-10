@@ -42,11 +42,11 @@ the request sends the selected task context to that provider.
 
 ## Engineering walkthrough
 
-Corparius v0.6.2 gives an architecture reviewer three things to inspect in the
+Corparius v0.6.3 opens in a desktop window and gives an architecture reviewer three things to inspect in the
 same checkout. Follow the runtime in the diagrams, stop a workflow worker
 between two commits, and install an SDK extension that the real API can run.
 The two recipes use synthetic inputs, a disposable data directory and no API keys.
-[Release v0.6.2](https://github.com/MariusYvard/corparius/releases/tag/v0.6.2)
+[Release v0.6.3](https://github.com/MariusYvard/corparius/releases/tag/v0.6.3)
 
 ### Architecture at a glance
 
@@ -101,7 +101,7 @@ From this checkout, in an active Python 3.10+ virtual environment, run the
 recipe against the published wheel.
 
 ```bash
-python -m pip install "corparius==0.6.2"
+python -m pip install "corparius==0.6.3"
 python examples/recover_workflow.py
 ```
 
@@ -142,7 +142,7 @@ server, then uses `WorkflowClient` to submit a €400 invoice, repeat the submit
 with the same key, approve the result and read it back.
 
 ```bash
-python -m pip install "corparius==0.6.2" ./packaging/workflow-example
+python -m pip install "corparius==0.6.3" ./packaging/workflow-example
 python examples/run_sdk_extension.py
 ```
 
@@ -195,10 +195,10 @@ The application has three entry points.
 | CLI | Run `corparius --help` to see the commands. |
 | MCP | Install the Python extra below and configure your MCP host to run `python -m corparius.mcp_server` over stdio. |
 
-Corparius v0.6.2 uses the MCP Python SDK 1.x.
+Corparius v0.6.3 uses the MCP Python SDK 1.x.
 
 ```bash
-python -m pip install "corparius[mcp]==0.6.2" "mcp<2"
+python -m pip install "corparius[mcp]==0.6.3" "mcp<2"
 ```
 
 [MCP tools and host configuration](docs/mcp.md)

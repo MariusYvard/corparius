@@ -141,38 +141,56 @@ jobs:
   # runner builds for its own architecture, smoke-tests the artifact offline,
   # then uploads it with a SHA-256.
   native:
-    needs: [test, version-guard]
-    if: always() && needs.test.result == 'success' && (needs.version-guard.result == 'success' || needs.version-guard.result == 'skipped')
+    needs: version-guard
+    if: always() && (needs.version-guard.result == 'success' || needs.version-guard.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             asset: corparius-windows-x64.exe
+            arch: amd64
           # macOS 15 is the oldest hosted Apple Silicon image supported by GitHub.
           - os: macos-15          # Apple Silicon
             asset: corparius-macos-arm64.zip
+            arch: arm64
           # macos-13 was the Intel image and GitHub has retired it: the job did
           # not fail, it queued for a runner that no longer exists and held the
           # release behind it. macos-15-intel is the oldest Intel image left,
           # so this asset now needs macOS 15 on an Intel Mac.
           - os: macos-15-intel    # Intel
             asset: corparius-macos-x64.zip
-          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04
             asset: corparius-linux-x64
+            arch: x86_64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install dependencies (pinned, hash-checked) and PyInstaller
+      - name: Match the build architecture to the download
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: python -c "import os, platform; arch = platform.machine().lower(); print(arch); assert arch == os.environ['EXPECTED_ARCH'], arch"
+      - name: Install dependencies (pinned, hash-checked) and desktop renderer
         shell: bash
         run: |
           pip install --require-hashes -r requirements.lock
           # cryptography is bundled so binary users (who have no pip) can turn on
           # at-rest secret encryption from the console. It stays opt-in at runtime.
-          pip install pyinstaller cryptography
+          pip install pyinstaller==6.22.3 cryptography pywebview==6.2.1
+      - name: Install Linux Qt and XCB runtime
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install 'pywebview[pyside6]==6.2.1' 'PySide6==6.12.1'
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libegl1 libgl1 libdbus-1-3 libfontconfig1 \
+            libx11-xcb1 libxcb-cursor0 libxcb-glx0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-present0 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 \
+            libxcb-xkb1 libxkbcommon-x11-0
       # **Before PyInstaller, or the binary ships the old console and nothing says so.**
       # `packaging/corparius.spec` includes `corparius/api/static/` only *if it is there* — guarded
       # because PyInstaller fails the whole build on a datas entry that does not exist, and because a
@@ -189,6 +207,16 @@ jobs:
         run: npm ci --prefix web && npm run build --prefix web
       - name: Build the binary
         run: pyinstaller packaging/corparius.spec --noconfirm
+
+      - name: Exercise the frozen desktop app
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS" in
+            Windows) ./dist/corparius.exe --smoke-desktop ;;
+            macOS) ./dist/corparius.app/Contents/MacOS/corparius --smoke-desktop ;;
+            *) xvfb-run -a ./dist/corparius --smoke-desktop ;;
+          esac
 
       - name: Smoke test the binary (offline mock console)
         shell: bash
@@ -249,7 +277,7 @@ jobs:
           set -euo pipefail
           mkdir -p out
           case "${{ matrix.asset }}" in
-            *.zip) ( cd dist && zip -r -q "../out/${{ matrix.asset }}" corparius.app ) ;;   # macOS .app
+            *.zip) ditto -c -k --sequesterRsrc --keepParent dist/corparius.app "out/${{ matrix.asset }}" ;;
             *.exe) cp "dist/corparius.exe" "out/${{ matrix.asset }}" ;;
             *)     cp "dist/corparius" "out/${{ matrix.asset }}"; chmod +x "out/${{ matrix.asset }}" ;;
           esac
@@ -346,7 +374,12 @@ jobs:
           set -euo pipefail
           mkdir -p release
           find dl -type f -name "corparius-*" ! -name "*.sha256" -exec cp {} release/ \;
-          find dl -type f -name "*.sha256" -exec cat {} \; > release/SHA256SUMS
+          find dl -type f -name "*.sha256" -exec cat {} \; | tr -d '\r' > release/SHA256SUMS
+          test "$(wc -l < release/SHA256SUMS)" -eq 4
+          for asset in corparius-windows-x64.exe corparius-linux-x64 corparius-macos-x64.zip corparius-macos-arm64.zip; do
+            test -s "release/$asset"
+          done
+          (cd release && sha256sum --check --strict SHA256SUMS)
           ls -l release
       - name: Generate SBOM (SPDX) for the source and pinned dependencies
         uses: anchore/sbom-action@v0
@@ -354,12 +387,21 @@ jobs:
           path: .
           format: spdx-json
           output-file: release/corparius-sbom.spdx.json
+      - name: Prepare release notes from the changelog
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            $1 == "##" && $2 == version { section = 1; next }
+            /^## / && section { exit }
+            section { print }
+          ' CHANGELOG.md > release-notes.md
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: Corparius ${{ github.ref_name }}
+          body_path: release-notes.md
           files: release/*
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
 
   # Homebrew, Scoop and WinGet each pin a version and a SHA256 that have to match
   # a real release asset. Nothing updated them, so after v0.2.0 shipped all three

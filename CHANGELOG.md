@@ -6,6 +6,28 @@ there had never been a release to mark them against, and marking them after
 the fact is more honest than leaving a released changelog claiming nothing
 was released.
 
+## 0.6.3 — application de bureau et démo portfolio
+
+**Téléchargez le binaire et ouvrez Corparius dans sa propre fenêtre.**
+Les éditions Windows x64, Linux x64 et macOS Intel et Apple Silicon incluent
+l’application de bureau. Fermer la fenêtre arrête le serveur local. Vos
+entreprises et configurations restent dans leur dossier de données.
+
+**Essayez le dossier portfolio dans l’onglet Processus.** Rejouez le formulaire
+pour constater que l’événement renvoie la même exécution. Suivez le dossier
+entre les deux agents, puis vérifiez le message et son destinataire avant
+d’approuver. Le parcours utilise un destinataire simulé et affiche son reçu.
+
+**Reproduisez la reprise après panne.** Avec le dépôt et ses dépendances,
+`python -m examples.portfolio_case` arrête le processus entre l’acceptation
+du message, enregistrée dans une seconde base SQLite, et le checkpoint du
+workflow. Le redémarrage récupère le reçu existant. Le SDK permet aussi de
+tester les doublons, les événements hors ordre et le rattrapage.
+
+[Installer l’application](https://github.com/MariusYvard/corparius/blob/v0.6.3/docs/install.md) ·
+[Démo et schéma de reprise](https://github.com/MariusYvard/corparius/blob/v0.6.3/docs/workflows.md#dossier-portfolio) ·
+[SDK de conformité](https://github.com/MariusYvard/corparius/blob/v0.6.3/docs/sdk.md)
+
 ## 0.6.2 — workflows versionnés et SDK Python
 
 - **Workflows métier versionnés.** La réclamation et la revue de devis partagent

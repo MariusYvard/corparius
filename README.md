@@ -16,17 +16,13 @@
 
 # corparius
 
-Describe a business in plain language. corparius runs it as ten scheduled agents
-(a CEO and nine operational roles) that pursue one signal, revenue, behind a budget
-and a loop firewall. The configuration, state and simulation run locally. Local
-models also run on your machine. If you enable a cloud model, requests send the
-selected task context to that provider.
+Corparius is a self-hosted runtime for **scheduled agents and versioned
+business workflows**. The ten-agent roster runs behind budgets and tool
+permissions. Workflows pin their inputs, pause for review and resume from
+durable checkpoints. The Svelte console and Python SDK expose the workflow API.
 
-> **Working MVP.** The orchestrator, the firewall, the approval gate, the console
-> and the ten-agent roster run end to end against a deterministic mock LLM: a full
-> company day, offline, with no keys. Live providers are wired in and selected by
-> config, and `corparius preflight` proves by one real call which of them your
-> account can actually reach.
+The simulation runs locally without API keys. If you enable a cloud model,
+the request sends the selected task context to that provider.
 
 [Engineering walkthrough](#engineering-walkthrough) ·
 [Quick start](#quick-start) ·
@@ -46,16 +42,99 @@ selected task context to that provider.
 
 ## Engineering walkthrough
 
-The [complaint workflow walkthrough](docs/showcase.md) follows a fictional case
-from a versioned source to an approved reply and simulated delivery. Lose the
-recipient's acknowledgement on purpose, reload, recover the delivery and verify
-the exported execution journal. It runs offline from a checkout with the
-Svelte console built.
+Corparius v0.6.2 gives an architecture reviewer three things to inspect in the
+same checkout. Follow the runtime in the diagrams, stop a workflow worker
+between two commits, and install an SDK extension that the real API can run.
+The two recipes use synthetic inputs, a disposable data directory and no API keys.
+[Release v0.6.2](https://github.com/MariusYvard/corparius/releases/tag/v0.6.2)
 
-The [architecture dossier](docs/architecture.md) diagrams the agent runtime,
-persistence, recovery, security boundaries and deployment. The
-[code architecture](docs/architecture-code.md) maps those responsibilities to
-the Python layers.
+### Architecture at a glance
+
+```mermaid
+flowchart TB
+    ui["Svelte console"] --> api["HTTP API v1"]
+    sdk["Python SDK client"] --> api
+    api --> workflows["Versioned workflows<br/>pinned plans, sources and approvals"]
+    api --> agents["Scheduled agents<br/>roles, budgets and permissions"]
+    entry["CLI and MCP"] --> agents
+    plugin["Installed Python extension"] --> workflows
+    workflows --> store["Store and migrations"]
+    agents --> store
+    agents --> model["LangChain Core<br/>structured model calls"]
+    workflows -->|"Complaint fixture"| model
+    agents --> files[("Company files and documents")]
+    store --> db[("SQLite<br/>runs, receipts, settings")]
+```
+
+The workflow runner validates step inputs and outputs, pins source versions and
+publishes checkpoints with compare-and-set. The scheduled-agent runtime applies
+its own budgets and tool policy. Both use the same local store. The master key
+for encrypted provider credentials is supplied at startup.
+[Component diagrams](docs/architecture.md) · [Storage and backups](docs/persistance.md)
+
+| Inspect | Code |
+| --- | --- |
+| HTTP boundary and project-scoped roles | [Routes](corparius/api/routes.py) · [Authorization](corparius/api/server.py) |
+| Plan contract, approval and checkpoint | [Workflow types](corparius/kernel/workflow.py) · [Workflow runner](corparius/app/workflows.py) |
+| Transaction boundary and retry | [Job store](corparius/store/jobs.py) · [Simulated recipient](corparius/app/simulated_recipient.py) |
+| Dependency direction enforced in CI | [Code architecture](docs/architecture-code.md) · [Layer tests](tests/test_layers.py) |
+
+### Recover a workflow after a crash
+
+```mermaid
+sequenceDiagram
+    participant A as Operator
+    participant W as Workflow worker
+    participant DB as One SQLite file
+    participant R as Recovery worker
+    A->>W: Approve the exact draft
+    W->>DB: Save approval checkpoint
+    W->>DB: Commit simulated acceptance
+    Note over W,DB: Worker exits before saving its next checkpoint
+    A->>R: Resume from saved checkpoint
+    R->>DB: Look up the same delivery key
+    DB-->>R: Return the existing acceptance
+    R->>DB: Commit the recovered checkpoint
+```
+
+From this checkout, in an active Python 3.10+ virtual environment, run the
+recipe against the published wheel.
+
+```bash
+python -m pip install "corparius==0.6.2"
+python examples/recover_workflow.py
+```
+
+The recipe pins parcel `A-104`, records a newer source `A-105`, and exits the
+worker with code `73` just after the simulated recipient commits. It then
+reopens SQLite and checks that the original source and approved draft survive.
+The evidence includes `state_after_crash: ready`, `state_after_resume: completed`,
+`simulated_acceptances: 1` and `recovered: true`. The two commits share one
+SQLite file. A real external recipient would need its own idempotency contract.
+[Runnable recipe](examples/recover_workflow.py) · [Crash test](tests/test_business_workflows.py)
+
+The console offers a separate walkthrough for a lost acknowledgement. Open
+[the local demo](http://127.0.0.1:8600/?showcase=1), approve the fictional reply,
+simulate the lost confirmation, reload and resume. The exported journal can
+be inspected offline. [Console demo and receipt](docs/showcase.md)
+
+### Install and run an SDK extension
+
+The example package declares an invoice review with an integer amount in cents
+and a typed summary. Its registration hook makes it available under
+`/api/v1/workflows`. The recipe tests the module, boots a temporary loopback
+server, then uses `WorkflowClient` to submit a €400 invoice, repeat the submit
+with the same key, approve the result and read it back.
+
+```bash
+python -m pip install "corparius==0.6.2" ./packaging/workflow-example
+python examples/run_sdk_extension.py
+```
+
+Expect `invoice-review-example`, a `40000`-cent EUR summary and
+`state: completed`. The output also includes the module's JSON input schema.
+[Extension source](packaging/workflow-example/corparius_workflow_example/__init__.py) ·
+[Runnable SDK example](examples/run_sdk_extension.py) · [SDK and HTTP reference](docs/sdk.md)
 
 ## Quick start
 
@@ -87,14 +166,14 @@ docker compose up -d                                     # or Docker, console on
 docker run -d -p 127.0.0.1:8600:8600 -v corparius_data:/app/data ghcr.io/mariusyvard/corparius
 ```
 
-The wheel carries the built console, so `pip install` needs no Node, and that is
-asserted on every release rather than assumed. Two runtime dependencies, `requests` and `PyYAML`; everything else is stdlib.
+The wheel includes the built console and the Python SDK. The release tests
+verify that the console starts from an installed wheel without Node.
 
 The console walks you through your first company; `corparius doctor` diagnoses the
 installation and says what to fix.
 
 <details>
-<summary><b>The CLI does everything the console does</b>: <code>corparius &lt;command&gt; --help</code> explains each one</summary>
+<summary><b>CLI command reference</b> · <code>corparius &lt;command&gt; --help</code></summary>
 
 | | |
 | --- | --- |

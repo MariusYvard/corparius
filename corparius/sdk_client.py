@@ -8,9 +8,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from .kernel.workflow import WorkflowEvent
+
 
 class _OptionalRunFields(TypedDict, total=False):
     source_ref: dict[str, str]
+    event_ref: dict[str, Any]
 
 
 class WorkflowRun(_OptionalRunFields):
@@ -149,6 +152,17 @@ class WorkflowClient:
         }
         return cast(WorkflowRun, self._request(company, body=body, key=idempotency_key)["run"])
 
+    def receive_event(
+        self, company: str, name: str, version: int, event: WorkflowEvent
+    ) -> WorkflowRun:
+        body = {
+            "action": "receive-event",
+            "name": name,
+            "version": version,
+            "event": event.envelope(),
+        }
+        return cast(WorkflowRun, self._request(company, body=body)["run"])
+
     def advance(self, run: WorkflowRun) -> WorkflowRun:
         body = {"action": "advance", "id": run["id"], "version": run["version"]}
         return cast(WorkflowRun, self._request(run["company"], body=body)["run"])
@@ -161,5 +175,6 @@ class WorkflowClient:
             "id": run["id"],
             "version": run["version"],
             "output_sha256": run["steps"][-1]["output_sha256"],
+            "intent_sha256": run["steps"][-1].get("approval_request", {}).get("sha256", ""),
         }
         return cast(WorkflowRun, self._request(run["company"], body=body)["run"])

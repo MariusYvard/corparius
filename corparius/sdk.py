@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from .kernel.workflow import Step, StepOutput, Workflow, fingerprint, require_fields
+from .kernel.workflow import Step, StepOutput, Workflow, WorkflowEvent, fingerprint, require_fields
 from .sdk_client import WorkflowClient, WorkflowClientError, WorkflowRun
+from .sdk_conformance import check_event_connector, reconcile_events
 
 __all__ = [
     "SDK_VERSION",
@@ -16,8 +17,11 @@ __all__ = [
     "Workflow",
     "WorkflowClient",
     "WorkflowClientError",
+    "WorkflowEvent",
     "WorkflowRun",
+    "check_event_connector",
     "fingerprint",
+    "reconcile_events",
     "test_module",
 ]
 
@@ -81,7 +85,7 @@ class Module:
             "output_schema": _json_schema(self.outputs),
         }
 
-    def step(self, *, approval: bool = False) -> Step:
+    def step(self, *, approval: bool = False, agent: str = "", effect_output: str = "") -> Step:
         return Step(
             self.name,
             self.invoke,
@@ -89,6 +93,8 @@ class Module:
             tuple(name for name, _ in self.outputs),
             approval,
             contract_ref=fingerprint(self.manifest()),
+            agent=agent,
+            effect_output=effect_output,
         )
 
     def workflow(self, *, approval: bool = False) -> Workflow:

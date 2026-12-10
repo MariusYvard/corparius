@@ -77,6 +77,20 @@ def cmd_runs(args) -> int:
     return 0
 
 
+def cmd_workflow_show(args) -> int:
+    from ..app import workflows
+    from ..app.errors import Refused
+
+    try:
+        with open_store() as store:
+            run = workflows.read(store, args.company, args.run_id)
+    except Refused as exc:
+        print(str(exc))
+        return 2
+    print(json.dumps(run, indent=2))
+    return 0
+
+
 def cmd_status(args) -> int:
     """How the company is doing, through the same service the console polls.
 
@@ -226,6 +240,10 @@ def register(sub) -> None:
     support.with_company(
         sub.add_parser("runs", help="print the 20 most recent run receipts as JSON")
     ).set_defaults(fn=cmd_runs)
+    sp = sub.add_parser("workflow-show", help="read a workflow receipt as JSON")
+    sp.add_argument("--company", required=True, help="company slug stored on the workflow")
+    sp.add_argument("run_id")
+    sp.set_defaults(fn=cmd_workflow_show)
 
     sp = support.with_company(sub.add_parser("status"))
     sp.add_argument("--json", action="store_true", help="the whole payload, as the console gets it")

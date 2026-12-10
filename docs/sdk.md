@@ -37,6 +37,38 @@ Le [paquet exemple installable](../packaging/workflow-example/pyproject.toml) fo
 
 ## Piloter l’API
 
+### Événements et conformité des connecteurs
+
+`WorkflowEvent` transporte une source, un identifiant stable et un objet JSON.
+`WorkflowClient.receive_event` transmet cette enveloppe à un workflow versionné
+dont l’unique entrée est `source`. Le serveur publie le checkpoint initial et
+l’identifiant de l’événement dans la même insertion SQLite. Une même identité
+`(entreprise, source, événement)` avec les mêmes données et le même plan renvoie
+le workflow existant et son état courant. Un changement de charge ou de plan
+renvoie HTTP 409. Les identifiants sont locaux à l’entreprise.
+
+```python
+from corparius.sdk import WorkflowClient, WorkflowEvent, check_event_connector
+
+
+def verify(url: str, operator_token: str, test_company: str) -> dict[str, str]:
+    client = WorkflowClient(url, operator_token)
+
+    def submit(event: WorkflowEvent):
+        return client.receive_event(test_company, "complaint", 1, event)
+
+    return check_event_connector(submit)
+```
+
+`check_event_connector` crée trois workflows prêts à exécuter dans une entreprise
+de test. Il vérifie la livraison hors ordre, le doublon, le rattrapage d’un
+événement manquant par `reconcile_events` et le conflit sur contenu modifié.
+`reconcile_events(submit, snapshot)` relit un instantané fourni par le
+connecteur. En cas d’interruption, relire la même source réutilise les
+exécutions déjà reçues. Le connecteur reste responsable du curseur de la
+source, de sa vérification et de l’ordre métier éventuel entre versions d’un
+même dossier. Le serveur ne planifie pas l’avancement des workflows reçus.
+
 ```python
 import os
 

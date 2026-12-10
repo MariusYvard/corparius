@@ -2,6 +2,8 @@
 
 Positionnement de corparius face aux plateformes de référence. Les figures sur NanoCorp, Polsia, Uclic, OpenWorker, Hermes Agent et NOOA sont détaillées dans les fiches dédiées.
 
+La [carte du marché 2026](carte-marche-2026.md) étend cette veille à 23 solutions et associe chaque observation publique à une recette proposée pour Corparius.
+
 | Solution | Approche | Hébergement | Garde-fous et validation humaine | Souveraineté des données |
 | --- | --- | --- | --- | --- |
 | NanoCorp | création ex nihilo de micro-entreprises | SaaS hébergé | orchestrateur CEO, contrôle documenté limité | données chez le tiers |
@@ -11,6 +13,7 @@ Positionnement de corparius face aux plateformes de référence. Les figures sur
 | OpenWorker | agent de bureau généraliste, livrables finis | auto-hébergé, clés de l'utilisateur | modes de permission, classes de risque, boîte de réception | totale, sauf la poignée de main OAuth |
 | NOOA (NVIDIA labs) | une bibliothèque : l'agent est un objet Python, le modèle exécute du code | auto-hébergé, bibliothèque | validation AST et liste de modules interdits, insuffisantes de son propre aveu sans bac à sable OS | selon l'intégration |
 | Hermes Agent | un agent très outillé, qui apprend de ses sessions | auto-hébergé, sept back-ends de terminal | approbation d'édition, compétences protégées, curateur qui archive sans effacer | totale, sauf les magasins de mémoire tiers |
+| Carte du marché 2026 | panorama de 23 produits et bibliothèques | selon la solution | rôles, approbations et reprise documentés dans le panorama | selon les connecteurs et l’hébergement |
 | corparius | création et exploitation locale | auto-hébergé | budget, boucle, coupe-circuit, validation humaine native | totale, local par défaut |
 
 ## Ce que corparius prend à chacun

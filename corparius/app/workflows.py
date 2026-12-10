@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import time
 
-from ..kernel.workflow import StepOutput, Workflow, fingerprint, require_fields
+from ..kernel.workflow import (
+    StepOutput,
+    Workflow,
+    WorkflowEvent,
+    fingerprint,
+    require_fields,
+    simulated_intent,
+)
 from . import simulated_recipient
-from .errors import Refused
+from .errors import EventConflict, Refused
 
 KIND = "business_workflow"
 SOURCE = "workflow_source"
@@ -67,6 +74,7 @@ def start(
     request_id: str = "",
     *,
     source_id: str = "",
+    event: WorkflowEvent | None = None,
 ) -> dict:
     source = None
     if source_id:
@@ -88,6 +96,17 @@ def start(
     if source:
         params["source_ref"] = {field: source[field] for field in ("id", "name", "sha256")}
     key = f"{KIND}:{fingerprint([company, request_id])}" if request_id else ""
+    if event is not None:
+        if source_id or request_id or workflow.inputs != ("source",):
+            raise Refused("Event-driven workflows require one inline source")
+        try:
+            reference = event.reference()
+        except (TypeError, ValueError) as exc:
+            raise Refused("Invalid event envelope") from exc
+        if fingerprint(inputs["source"]) != reference["payload_sha256"]:
+            raise Refused("Event payload and workflow source differ")
+        params["event_ref"] = reference
+        key = f"workflow_event:{fingerprint([company, event.source, event.event_id])}"
     row = store.start_job(
         KIND,
         company,
@@ -97,6 +116,8 @@ def start(
     )
     job = _job(store, company, row["id"])
     if job["params"] != params:
+        if event is not None:
+            raise EventConflict("This event is already associated with a different payload or plan")
         raise Refused("This request key is already associated with a different workflow or inputs")
     return _public(job)
 
@@ -135,6 +156,7 @@ def advance(
         output = require_fields(
             result.output if isinstance(result, StepOutput) else result, step.produces
         )
+        intent = simulated_intent(output[step.effect_output]) if step.effect_output else None
     except (KeyError, TypeError, ValueError) as exc:
         raise Refused(f"The step {step.name} did not satisfy its contract") from exc
     receipt = {
@@ -144,6 +166,25 @@ def advance(
         "output": output,
         "duration_ms": round((time.monotonic() - started) * 1000, 3),
     }
+    if intent is not None:
+        receipt["approval_request"] = _approval_request(
+            job, step.name, version + 1, step.effect_output, receipt["output_sha256"], intent
+        )
+    if step.agent:
+        receipt["agent"] = step.agent
+        receipt["contract_ref"] = step.contract_ref
+        receipt["handoffs"] = [
+            {
+                "field": field,
+                "from_step": previous["name"],
+                "from_agent": previous["agent"],
+                "artifact_sha256": fingerprint(inputs[field]),
+            }
+            for previous in current["steps"]
+            if previous.get("agent") and previous["agent"] != step.agent
+            for field in step.requires
+            if field in previous["output"]
+        ]
     if isinstance(result, StepOutput):
         receipt["model"] = {
             "provider": result.provider,
@@ -153,15 +194,36 @@ def advance(
         }
     if step.simulated_delivery:
         required = step.requires[0]
-        approved = any(
-            required in previous["output"]
-            and previous.get("decision", {}).get("action") == "approve"
-            for previous in current["steps"]
+        producer = next(
+            (i for i, previous in enumerate(current["steps"]) if required in previous["output"]),
+            None,
         )
-        if not approved:
+        if producer is None:
+            raise Refused("Delivery requires the approved draft")
+        approval = current["steps"][producer]
+        if approval.get("decision", {}).get("action") != "approve":
             raise Refused("Delivery requires the approved draft")
         key = f"{DELIVERY}:{fingerprint([company, run_id, step.name])}"
-        accepted, created = simulated_recipient.accept(
+        accept = simulated_recipient.accept
+        original_step = workflow.steps[producer]
+        if original_step.effect_output:
+            request = approval.get("approval_request", {})
+            expected = _approval_request(
+                job,
+                original_step.name,
+                producer + 2,
+                required,
+                approval["output_sha256"],
+                simulated_intent(inputs[required]),
+            )
+            if (
+                original_step.effect_output != required
+                or request != expected
+                or approval["decision"].get("intent_sha256") != expected["sha256"]
+            ):
+                raise Refused("Delivery does not match the approved action")
+            accept = simulated_recipient.accept_independent
+        accepted, created = accept(
             store,
             DELIVERY,
             key,
@@ -188,6 +250,7 @@ def decide(
     output_sha256: str,
     *,
     actor: str = "local-operator",
+    intent_sha256: str = "",
 ) -> dict | None:
     job = _job(store, company, run_id)
     current = job["result"]
@@ -204,13 +267,41 @@ def decide(
         state = (
             "completed" if len(current["steps"]) == len(job["params"]["plan"]["steps"]) else "ready"
         )
-    approved = {**receipt, "decision": {"action": decision, "time": time.time(), "actor": actor}}
+    record = {"action": decision, "time": time.time(), "actor": actor}
+    step = job["params"]["plan"]["steps"][len(current["steps"]) - 1]
+    if field := step.get("effect_output"):
+        expected = _approval_request(
+            job,
+            step["name"],
+            version,
+            field,
+            output_sha256,
+            simulated_intent(receipt["output"][field]),
+        )
+        if receipt.get("approval_request") != expected or intent_sha256 != expected["sha256"]:
+            return None
+        record["intent_sha256"] = intent_sha256
+    approved = {**receipt, "decision": record}
     updated = {
         "version": version + 1,
         "state": state,
         "steps": [*current["steps"][:-1], approved],
     }
     return _commit(store, job, updated)
+
+
+def _approval_request(job, name, version, field, output_sha256, intent) -> dict:
+    scope = {
+        "company": job["company"],
+        "run_id": job["id"],
+        "plan_sha256": job["params"]["plan_sha256"],
+        "checkpoint_version": version,
+        "step": name,
+        "field": field,
+        "output_sha256": output_sha256,
+        "intent": intent,
+    }
+    return {**scope, "sha256": fingerprint(scope)}
 
 
 def _commit(store, job: dict, updated: dict) -> dict | None:

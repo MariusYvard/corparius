@@ -23,3 +23,7 @@ class Refused(ValueError):
     still fails in a way its own tests will catch, and so `except ValueError` at a boundary
     keeps meaning what it meant.
     """
+
+
+class EventConflict(Refused):
+    """An event identity already names a different payload or workflow."""

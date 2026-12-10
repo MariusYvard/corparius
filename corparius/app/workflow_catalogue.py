@@ -6,7 +6,7 @@ import json
 
 from .. import structured
 from ..kernel.workflow import Step, StepOutput, Workflow
-from . import showcase
+from . import portfolio, showcase
 from .errors import Refused
 
 
@@ -68,6 +68,7 @@ _CATALOGUE = {
             ("source",),
             (Step("review-quote", _quote, ("source",), ("draft",), approval=True), _HANDOFF),
         ),
+        portfolio.WORKFLOW,
     )
 }
 

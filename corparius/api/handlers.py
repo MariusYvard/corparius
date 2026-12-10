@@ -604,6 +604,7 @@ def v1_workflows(ctx):
 
 def v1_workflows_post(ctx):
     from ..app import workflow_catalogue, workflows
+    from ..kernel.workflow import WorkflowEvent
 
     _company, refusal = adapters.for_company(ctx.slug)
     if refusal:
@@ -627,6 +628,17 @@ def v1_workflows_post(ctx):
             run = workflows.start(
                 store, ctx.slug, plan, body.get("inputs"), ctx.idempotency_key, source_id=source_id
             )
+        elif action == "receive-event" and isinstance(body.get("name"), str):
+            envelope = body.get("event")
+            if not isinstance(envelope, dict) or envelope.keys() != {
+                "source",
+                "event_id",
+                "payload",
+            }:
+                return contracts.refuse(400, contracts.INVALID, "invalid event envelope")
+            plan = workflow_catalogue.definition(body["name"], version)
+            event = WorkflowEvent(**envelope)
+            run = workflows.start(store, ctx.slug, plan, {"source": event.payload}, event=event)
         elif action in ("advance", "approve", "reject") and isinstance(body.get("id"), str):
             run_id = body["id"]
             if action == "advance":
@@ -642,9 +654,12 @@ def v1_workflows_post(ctx):
                     action,
                     body.get("output_sha256", ""),
                     actor=ctx.actor,
+                    intent_sha256=body.get("intent_sha256", ""),
                 )
         else:
             return contracts.refuse(400, contracts.INVALID, "invalid workflow action")
+    except app_errors.EventConflict as exc:
+        return contracts.refuse(409, contracts.CONFLICT, str(exc))
     except app_errors.Refused as exc:
         return contracts.refuse(400, contracts.INVALID, str(exc))
     if run is None:

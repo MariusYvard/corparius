@@ -51,6 +51,54 @@ Les identités de workflow utilisent un jeton distinct, ne passent que par l’A
 
 ## Recette reproductible
 
+### Dossier portfolio
+
+Depuis la racine du dépôt avec les dépendances installées, lancer
+`python -m examples.portfolio_case`.
+Le scénario utilise un formulaire et un destinataire fictifs. L’agent de
+qualification transmet à l’agent de réponse deux champs contrôlés par les
+contrats du SDK. La provenance du dossier apparaît dans les reçus de chaque
+étape, qui incluent l’identité de l’agent, l’empreinte du contrat et les
+empreintes des champs transmis.
+
+```mermaid
+sequenceDiagram
+    participant F as Formulaire fictif
+    participant W as Workflow et base SQLite
+    participant A as Deux agents métier
+    participant H as Personne qui approuve
+    participant R as Destinataire simulé et base distincte
+    F->>W: Même événement livré deux fois
+    W-->>F: Même identifiant de workflow
+    W->>A: Qualifier puis préparer le message
+    A-->>W: Champs typés et destination
+    W->>H: Demande liée au plan et au checkpoint
+    H-->>W: Approbation et identité
+    W->>R: Accepter avec clé d’idempotence
+    R-->>W: Reçu persistant
+    Note over W: Arrêt du processus avant le checkpoint
+    W->>R: Reprise avec la même clé
+    R-->>W: Reçu existant
+    Note over W: Checkpoint final publié
+```
+
+Le scénario s’arrête avec le code 73 après le commit du destinataire, dans
+une seconde base SQLite. Après redémarrage, la même clé retrouve le reçu et
+le workflow termine sans deuxième acceptation. La décision porte sur le
+plan figé, l’exécution, le numéro du checkpoint, le brouillon, l’opération,
+la destination et ses arguments. Une ancienne décision ne peut pas être
+réutilisée pour une autre destination. Le destinataire simulé accepte
+uniquement des adresses sous `example.invalid`.
+
+Dans la console, **Dossier de démonstration** crée un événement et **Rejouer
+l’événement du formulaire** restitue son exécution. La CLI
+`corparius workflow-show --company <entreprise> <run-id>` et le SDK
+`WorkflowClient.read` relisent le même reçu. L’option `--directory` de
+l’exemple conserve les deux bases dans un nouveau dossier. Pour lire ces
+preuves en CLI, sélectionner ce dossier via `CORP_DATA_PATH` et passer
+`--company demo`. L’exemple automatisé couvre un arrêt de processus. Les
+garanties d’un service externe dépendent de son propre contrat d’idempotence.
+
 ```bash
 corparius evaluate --mode workflow-fixture
 python -m pytest -q tests/test_business_workflows.py tests/test_workflow_evaluation.py tests/test_workflow_access.py tests/test_sdk.py

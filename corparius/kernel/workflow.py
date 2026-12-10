@@ -40,6 +40,8 @@ class Step:
     approval: bool = False
     contract_ref: str = ""
     simulated_delivery: bool = False
+    effect_output: str = ""
+    agent: str = ""
 
     def contract(self) -> dict:
         contract = {
@@ -52,6 +54,10 @@ class Step:
             contract["contract_ref"] = self.contract_ref
         if self.simulated_delivery:
             contract["simulated_delivery"] = True
+        if self.effect_output:
+            contract["effect_output"] = self.effect_output
+        if self.agent:
+            contract["agent"] = self.agent
         return contract
 
 
@@ -80,6 +86,8 @@ class Workflow:
         for step in self.steps:
             if not _IDENTIFIER.fullmatch(step.name) or not callable(step.run):
                 raise ValueError("Invalid workflow step")
+            if step.agent and (not _IDENTIFIER.fullmatch(step.agent) or not step.contract_ref):
+                raise ValueError("An agent step must identify its versioned contract")
             if not set(step.requires) <= available or len(set(step.requires)) != len(step.requires):
                 raise ValueError(f"{step.name} requires unavailable or duplicate input")
             if step.simulated_delivery and (
@@ -91,9 +99,11 @@ class Workflow:
                 raise ValueError(f"{step.name} must declare new, unique outputs")
             if not all(_IDENTIFIER.fullmatch(key) for key in outputs):
                 raise ValueError(f"{step.name} declares an invalid output name")
+            if step.effect_output and (not step.approval or step.effect_output not in outputs):
+                raise ValueError(f"{step.name} must review its declared effect output")
             available.update(outputs)
             if step.approval:
-                reviewed.update(outputs)
+                reviewed.update((step.effect_output,) if step.effect_output else outputs)
 
     def contract(self) -> dict:
         return {
@@ -109,3 +119,42 @@ def require_fields(payload: object, fields: tuple[str, ...]) -> dict:
         raise ValueError("Expected fields: " + ", ".join(fields))
     # Copy nested containers and reject non-JSON values at the boundary.
     return json.loads(json.dumps(dict(payload), ensure_ascii=False, allow_nan=False))
+
+
+def simulated_intent(payload: object) -> dict:
+    intent = require_fields(payload, ("operation", "destination", "arguments"))
+    if intent["operation"] != "send-message" or not isinstance(intent["arguments"], dict):
+        raise ValueError("Invalid simulated operation")
+    destination = intent["destination"]
+    if not isinstance(destination, str) or not re.fullmatch(
+        r"[a-zA-Z0-9._-]{1,80}@example\.invalid", destination
+    ):
+        raise ValueError("The simulation requires an example.invalid destination")
+    return intent
+
+
+@dataclass(frozen=True)
+class WorkflowEvent:
+    source: str
+    event_id: str
+    payload: dict
+
+    def envelope(self) -> dict:
+        for value in (self.source, self.event_id):
+            if not isinstance(value, str) or not value.strip() or len(value) > 160:
+                raise ValueError("Invalid event source or identifier")
+        if not isinstance(self.payload, dict):
+            raise ValueError("An event payload must be a JSON object")
+        return require_fields(
+            {"source": self.source, "event_id": self.event_id, "payload": self.payload},
+            ("source", "event_id", "payload"),
+        )
+
+    def reference(self) -> dict:
+        event = self.envelope()
+        return {
+            "schema_version": 1,
+            "source": event["source"],
+            "event_id": event["event_id"],
+            "payload_sha256": fingerprint(event["payload"]),
+        }

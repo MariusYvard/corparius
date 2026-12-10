@@ -236,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
             return ""
         permitted = {
             "viewer": (),
-            "operator": ("record-source", "start", "advance"),
+            "operator": ("record-source", "start", "advance", "receive-event"),
             "reviewer": ("approve", "reject"),
         }
         if (

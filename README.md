@@ -118,6 +118,21 @@ The console offers a separate walkthrough for a lost acknowledgement. Open
 simulate the lost confirmation, reload and resume. The exported journal can
 be inspected offline. [Console demo and receipt](docs/showcase.md)
 
+### Run the portfolio case
+
+```bash
+python -m examples.portfolio_case
+```
+
+Submit a synthetic form twice, pass the case between two typed agent steps,
+and approve the exact message and destination. The example stops a worker
+after a simulated recipient commits to a separate SQLite database, then
+recovers the original receipt. Its JSON output includes the plan fingerprint,
+handoff provenance, reviewer identity, and the count of accepted deliveries.
+
+[Workflow and recovery design](docs/workflows.md#dossier-portfolio) ·
+[SDK event conformance](docs/sdk.md#événements-et-conformité-des-connecteurs)
+
 ### Install and run an SDK extension
 
 The example package declares an invoice review with an integer amount in cents
@@ -193,7 +208,7 @@ python -m pip install "corparius[mcp]==0.6.2" "mcp<2"
 
 | | |
 | --- | --- |
-| Run a company | `new` `delete` `init` `run` `runs` `status` `board` `flow` `tasks` `task` `docs` |
+| Run a company | `new` `delete` `init` `run` `runs` `workflow-show` `status` `board` `flow` `tasks` `task` `docs` |
 | Decide | `ceo` `approvals` `approve` `reject` `rules` `inbox` `memory` |
 | Ship | `site` `deploy` `repo` `apps` |
 | Models | `bench` `preflight` `evaluate` `claude` |

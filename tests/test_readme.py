@@ -67,7 +67,7 @@ def _cli_commands() -> set[str]:
     out = io.StringIO()
     with pytest.raises(SystemExit), redirect_stdout(out):
         cli.main(["--help"])
-    usage = re.search(r"\{([a-z,]+)\}", out.getvalue())
+    usage = re.search(r"\{([a-z,-]+)\}", out.getvalue())
     assert usage, "could not read the command list out of --help"
     return set(usage.group(1).split(","))
 

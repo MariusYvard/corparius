@@ -221,6 +221,7 @@ RANKS: dict[str, int] = {
     "app/showcase": 5,
     "app/simulated_recipient": 5,
     "app/workflow_catalogue": 5,
+    "app/portfolio": 5,
     "app/workflow_evaluation": 5,
     "app/workflows": 5,
     "app/processes": 5,
@@ -240,6 +241,7 @@ RANKS: dict[str, int] = {
     "plugins": 5,
     "sdk": 5,
     "sdk_client": 5,
+    "sdk_conformance": 5,
     # 6 — interfaces
     # Stage 6's second half. `webui.py` was one module of 2 468 lines that was the console, its
     # business logic, its dotenv writer, its HTTP server and its route table at once; these six

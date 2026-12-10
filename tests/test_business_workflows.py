@@ -80,7 +80,12 @@ def test_competing_decisions_publish_one_checkpoint(tmp_path):
 def test_company_workflow_api(server):
     endpoint = "/api/v1/workflows"
     status, catalogue = _call(server, "GET", f"{endpoint}?company=acme")
-    assert status == 200 and len(catalogue["definitions"]) == 2
+    assert status == 200
+    assert {plan["name"] for plan in catalogue["definitions"]} >= {
+        "complaint",
+        "quote-review",
+        "portfolio-case",
+    }
     status, started = _call(
         server,
         "POST",

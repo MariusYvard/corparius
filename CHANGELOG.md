@@ -6,6 +6,26 @@ there had never been a release to mark them against, and marking them after
 the fact is more honest than leaving a released changelog claiming nothing
 was released.
 
+## 0.6.2 — workflows versionnés et SDK Python
+
+- **Workflows métier versionnés.** La réclamation et la revue de devis partagent
+  un moteur qui fige le plan et ses sources au lancement, enregistre un
+  checkpoint par étape et lie la validation à l’empreinte du résultat.
+  La reprise après interruption est vérifiée avec un destinataire simulé.
+- **SDK Python.** `corparius.sdk` expose les contrats de module, les schémas JSON,
+  la composition de workflows, les tests de conformité et un client HTTP.
+  Le paquet exemple montre comment enregistrer une application externe.
+- **Exploitation.** La console expose la provenance des résultats et les mesures
+  par étape. Les identités locales peuvent consulter, exécuter ou valider les
+  workflows d’une entreprise selon le rôle qui leur est attribué.
+- **Recette reproductible.** Le corpus synthétique vérifie les cas d’approbation
+  et de refus. `corparius evaluate --mode workflow-fixture` conserve le rapport
+  et l’empreinte du corpus.
+
+Au premier démarrage, Corparius applique la migration SQLite 22. Conservez votre
+dossier de données et la clé maîtresse déjà utilisée pour ouvrir vos clés LLM.
+Voir [l’architecture des workflows](docs/workflows.md) et [le guide du SDK](docs/sdk.md).
+
 ## 0.6.1 — clés API chiffrées et agents avec LangChain
 
 - Les clés API LLM enregistrées dans la console sont chiffrées dans SQLite.

@@ -26,6 +26,7 @@
   import Providers from "./Providers.svelte";
   import Settings from "./Settings.svelte";
   import Showcase from "./Showcase.svelte";
+  import Workflows from "./Workflows.svelte";
   import { get, post, Refused } from "./api.js";
   import { LANGUAGES, load, translator } from "./i18n.js";
   import { loadTheme } from "./theme.js";
@@ -411,6 +412,11 @@
         <button class="quiet" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
       {/if}
     </header>
+    {#if shown.id === "overview" && meta.capabilities.business_workflows}
+      {#key company}
+        <Workflows {company} {token} {lang} />
+      {/key}
+    {/if}
     {#each TABS as entry (entry.id)}
       {#if built.includes(entry.id)}
         <!-- `enter` plays once, when the panel is built, because that is the only time there is
@@ -429,6 +435,7 @@
                tab in front of the operator, and every poller in here is torn down when it is not. -->
           {#key company}
             <entry.component
+              capabilities={meta.capabilities}
               {lang}
               {company}
               {token}

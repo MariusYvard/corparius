@@ -57,6 +57,11 @@ class PluginAPI:
 
     api_version = API_VERSION
 
+    def register_workflow(self, workflow) -> None:
+        from .app import workflow_catalogue
+
+        workflow_catalogue.register(workflow)
+
     def register_llm_provider(self, name: str, base: str = "", key_env: str = "", **opts) -> None:
         from .providers import llm
 

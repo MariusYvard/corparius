@@ -200,7 +200,7 @@ def capture(
                 f"--screenshot={out}",
                 target,
             ]
-            done = proc.run(cmd, timeout=timeout)
+            done = proc.run(cmd, timeout=timeout, file_output=True)
             # The launcher can exit before the image settles, including with a fresh profile.
             if _settled(out, timeout):
                 return {"ok": True, "path": str(out), "error": ""}

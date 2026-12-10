@@ -52,6 +52,11 @@ recipient's acknowledgement on purpose, reload, recover the delivery and verify
 the exported execution journal. It runs offline from a checkout with the
 Svelte console built.
 
+The [architecture dossier](docs/architecture.md) diagrams the agent runtime,
+persistence, recovery, security boundaries and deployment. The
+[code architecture](docs/architecture-code.md) maps those responsibilities to
+the Python layers.
+
 ## Quick start
 
 Runs offline out of the box (mock LLM, SQLite). No keys, no models, no accounts.
@@ -339,7 +344,9 @@ approved platform. That fact lives in a public register, not in this code.
 
 | Doc | Covers |
 | --- | --- |
-| `docs/architecture.md` | orchestration topology, tiered router, durable execution |
+| `docs/architecture.md` | architecture diagrams, agent execution, data, recovery, security and deployment |
+| [Data persistence](docs/persistance.md) | storage layout, SQLite transactions, backup and recovery |
+| [Versioned workflows](docs/workflows.md) and [Python SDK](docs/sdk.md) | reusable business workflows, project access, extension development and HTTP client |
 | `docs/architecture-code.md` | seven directories, seven ranks, and the test that enforces the rule |
 | `docs/adr/` | architecture decisions, one per file, each carrying its measurement |
 | `docs/console.md` | the operator console (API, security model) |

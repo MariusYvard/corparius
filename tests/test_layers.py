@@ -58,6 +58,7 @@ RANKS: dict[str, int] = {
     "kernel/paths": 0,
     "kernel/records": 0,
     "kernel/httpkit": 0,
+    "kernel/workflow": 0,
     "inbox": 0,
     # Rank 1, not 0, and deliberately: `secretbox` kept the policy — where the passphrase
     # comes from, whether the feature is on — which is knowledge of configuration. Only the
@@ -218,6 +219,10 @@ RANKS: dict[str, int] = {
     "app/onboarding": 5,
     "app/practice": 5,
     "app/showcase": 5,
+    "app/simulated_recipient": 5,
+    "app/workflow_catalogue": 5,
+    "app/workflow_evaluation": 5,
+    "app/workflows": 5,
     "app/processes": 5,
     "app/overview": 5,
     "app/support": 5,
@@ -233,6 +238,8 @@ RANKS: dict[str, int] = {
     "update_check": 5,
     "appexport": 5,
     "plugins": 5,
+    "sdk": 5,
+    "sdk_client": 5,
     # 6 — interfaces
     # Stage 6's second half. `webui.py` was one module of 2 468 lines that was the console, its
     # business logic, its dotenv writer, its HTTP server and its route table at once; these six

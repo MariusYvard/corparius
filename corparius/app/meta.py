@@ -69,6 +69,7 @@ def capabilities(settings, store=None) -> dict[str, bool]:
         # as silence. Which schema the store is actually at is `schema_version` in this same
         # payload, so a client that needs to be sure does not have to trust this flag alone.
         "durable_jobs": True,
+        "business_workflows": True,
     }
 
 

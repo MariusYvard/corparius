@@ -120,6 +120,7 @@ class Ctx:
     # a handler reach for anything and blur what the transport is responsible for; one named field
     # says exactly what crosses.
     idempotency_key: str = ""
+    actor: str = "local-operator"
 
     def store(self) -> Store:
         return self.state.store()

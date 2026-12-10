@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 from .. import structured
 from ..kernel.records import LLMResult, Usage
+from . import simulated_recipient
 from .errors import Refused
 
 RUN = "showcase_complaint"
@@ -186,25 +187,17 @@ def deliver(
 
     # This commit emulates an independent recipient accepting an idempotency key.
     # A worker can lose its response after this commit but before the sender's CAS.
-    delivery = store.start_job(
+    receipt, created = simulated_recipient.accept(
+        store,
         DELIVERY,
-        idempotency_key=intent["key"],
-        initial_result={
-            "effect_key": intent["key"],
-            "accepted_at": time.time(),
-            "draft_sha256": intent["draft_sha256"],
-            "simulated": True,
-        },
+        intent["key"],
+        intent["draft_sha256"],
     )
     if after_acceptance:
         after_acceptance()
-    accepted = store.job(delivery["id"])
-    if accepted is None or accepted["kind"] != DELIVERY:
-        raise RuntimeError("The simulated recipient lost a committed receipt")
-    receipt = accepted["result"]
     if not acknowledge:
         return _public(job, receipt)
-    kind = "delivery_confirmed" if delivery["created"] else "delivery_recovered"
+    kind = "delivery_confirmed" if created else "delivery_recovered"
     updated = _checkpoint(
         current,
         "delivered",

@@ -326,7 +326,9 @@ def cmd_evaluate(args) -> int:
 
 def register(sub) -> None:
     evaluate = sub.add_parser("evaluate", help="evaluate the brief contract on synthetic inputs")
-    evaluate.add_argument("--mode", choices=("fixture", "local"), default="fixture")
+    evaluate.add_argument(
+        "--mode", choices=("fixture", "workflow-fixture", "local"), default="fixture"
+    )
     evaluate.set_defaults(fn=cmd_evaluate)
 
     sp = sub.add_parser("bench", help="measure what this machine can run locally")

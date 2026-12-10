@@ -36,7 +36,7 @@
   import { fill, translator } from "./i18n.js";
   import Toggle from "./Toggle.svelte";
 
-  let { lang, token = "", active = true } = $props();
+  let { lang, token = "", active = true, capabilities = {} } = $props();
   let t = $derived(translator(lang));
 
   let providers = $state(null);
@@ -754,7 +754,7 @@
 {/if}
 
 {#await import("./Evaluation.svelte") then module}
-  <module.default {active} {token} {t} />
+  <module.default {active} {token} {t} workflowFixture={Boolean(capabilities.business_workflows)} />
 {/await}
 
 <style>

@@ -33,7 +33,9 @@ from __future__ import annotations
 
 import os
 import subprocess
+from contextlib import nullcontext
 from dataclasses import dataclass
+from tempfile import TemporaryFile
 
 DEFAULT_TIMEOUT = 60
 
@@ -80,6 +82,7 @@ def run(
     cwd: str | None = None,
     stdin: str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
+    file_output: bool = False,
 ) -> Completed:
     """Run `cmd` and capture its output as text.
 
@@ -88,17 +91,24 @@ def run(
     8 100 do not, while stdin has no limit worth naming.
     """
     try:
-        out = subprocess.run(
-            cmd,
-            cwd=cwd,
-            input=stdin,
-            capture_output=True,
-            text=True,
-            # See the module docstring: `text=True` alone decodes with the locale encoding.
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
+        # A browser child can retain inherited pipes after its launcher dies.
+        # File-backed output lets the timeout finish without waiting for pipe EOF.
+        with TemporaryFile() if file_output else nullcontext() as log:
+            out = subprocess.run(
+                cmd,
+                cwd=cwd,
+                input=stdin,
+                capture_output=log is None,
+                stdout=log,
+                stderr=subprocess.STDOUT if log is not None else None,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+            )
+            if log is not None:
+                log.seek(0)
+                out.stdout = log.read().decode("utf-8", errors="replace")
     except subprocess.TimeoutExpired as exc:
         raise ProcTimeout(f"{cmd[0]} did not finish within {timeout:g}s") from exc
     except OSError as exc:

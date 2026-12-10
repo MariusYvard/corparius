@@ -1,0 +1,56 @@
+{
+  "version": "workflow-contract-v1",
+  "minimum_passed": 4,
+  "cases": [
+    {
+      "id": "complaint_approved",
+      "workflow": "complaint",
+      "version": 1,
+      "source": {
+        "reference": "A-104",
+        "language": "en"
+      },
+      "decision": "approve",
+      "expected_state": "completed"
+    },
+    {
+      "id": "complaint_rejected",
+      "workflow": "complaint",
+      "version": 1,
+      "source": {
+        "reference": "A-104",
+        "language": "fr"
+      },
+      "decision": "reject",
+      "expected_state": "rejected"
+    },
+    {
+      "id": "quote_approved",
+      "workflow": "quote-review",
+      "version": 1,
+      "source": {
+        "total_cents": 40000
+      },
+      "decision": "approve",
+      "expected_state": "completed",
+      "expected_draft": {
+        "total_cents": 40000,
+        "currency": "EUR"
+      }
+    },
+    {
+      "id": "quote_rejected",
+      "workflow": "quote-review",
+      "version": 1,
+      "source": {
+        "total_cents": 90000
+      },
+      "decision": "reject",
+      "expected_state": "rejected",
+      "expected_draft": {
+        "total_cents": 90000,
+        "currency": "EUR"
+      }
+    }
+  ]
+}

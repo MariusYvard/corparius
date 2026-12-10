@@ -2,12 +2,12 @@
   import { get, post } from "./api.js";
   import { fill } from "./i18n.js";
 
-  let { active, token, t } = $props();
+  let { active, token, t, workflowFixture = false } = $props();
   const endpoint = "/api/v1/evaluation";
   let reports = $state([]);
   let busy = $state(false);
   let error = $state("");
-  let latest = $derived(["fixture", "local"].map((mode) => reports.find((r) => r.mode === mode)));
+  let latest = $derived(["fixture", "local", "workflow-fixture"].map((mode) => reports.find((r) => r.mode === mode)));
 
   async function load(credential) {
     try {
@@ -40,6 +40,9 @@
   <div class="actions">
     <button class="primary" disabled={busy} onclick={() => run("fixture")}>{t("evaluation.fixtures")}</button>
     <button disabled={busy} onclick={() => run("local")}>{t("evaluation.local")}</button>
+    {#if workflowFixture}
+      <button disabled={busy} onclick={() => run("workflow-fixture")}>{t("evaluation.workflows")}</button>
+    {/if}
   </div>
   {#if busy}<p role="status">{t("docs.reading")}</p>{/if}
   {#if error}<p role="alert" class="banner danger">{error}</p>{/if}

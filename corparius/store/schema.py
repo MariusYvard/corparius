@@ -154,7 +154,7 @@ CREATE INDEX IF NOT EXISTS chat_by_company ON chat_turns (company, id);
 # an existing store must be brought forward through. The version is tracked in
 # the database itself via `PRAGMA user_version`, so an upgrade migrates in place
 # instead of relying on the operator to back up and recreate.
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def _migration_1(db: sqlite3.Connection) -> None:
@@ -515,6 +515,15 @@ def _migration_21(db: sqlite3.Connection) -> None:
     db.execute("CREATE INDEX IF NOT EXISTS chat_by_company ON chat_turns (company, id)")
 
 
+def _migration_22(db: sqlite3.Connection) -> None:
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS workflow_clients ("
+        " id TEXT PRIMARY KEY, name TEXT NOT NULL, company TEXT NOT NULL,"
+        " role TEXT NOT NULL CHECK(role IN ('viewer', 'operator', 'reviewer')),"
+        " salt TEXT NOT NULL, token_hash TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)"
+    )
+
+
 MIGRATIONS = {
     1: _migration_1,
     2: _migration_2,
@@ -537,4 +546,5 @@ MIGRATIONS = {
     19: _migration_19,
     20: _migration_20,
     21: _migration_21,
+    22: _migration_22,
 }

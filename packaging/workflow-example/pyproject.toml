@@ -1,0 +1,12 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "corparius-workflow-example"
+version = "1.0.0"
+description = "Synthetic invoice review example for the Corparius workflow SDK"
+requires-python = ">=3.10"
+
+[project.entry-points."corparius.plugins"]
+invoice-review-example = "corparius_workflow_example:register"

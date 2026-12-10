@@ -46,16 +46,17 @@ def server(tmp_path, monkeypatch):
 
 def _call(srv, method, path, body=None):
     conn = HTTPConnection("127.0.0.1", srv.socket.getsockname()[1], timeout=10)
-    conn.request(
-        method,
-        path,
-        json.dumps(body) if body is not None else None,
-        {"Content-Type": "application/json"},
-    )
-    res = conn.getresponse()
-    raw = res.read()
-    conn.close()
-    return res.status, json.loads(raw or b"{}")
+    try:
+        conn.request(
+            method,
+            path,
+            json.dumps(body) if body is not None else None,
+            {"Content-Type": "application/json"},
+        )
+        with conn.getresponse() as res:
+            return res.status, json.loads(res.read() or b"{}")
+    finally:
+        conn.close()
 
 
 # --- the read, and what it must not do ------------------------------------------

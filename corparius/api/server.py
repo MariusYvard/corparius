@@ -210,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             return True
         token = cfg.get("CORP_UI_TOKEN", "").strip()
         if not token:
-            return True  # no token configured: the zero-config local default
+            return not self.state.store().has_workflow_clients()
         supplied = self._presented()
         # compare_digest wants two byte strings and raises on non-ASCII str.
         return hmac.compare_digest(token.encode("utf-8"), supplied.encode("utf-8", "replace"))
@@ -225,6 +225,28 @@ class Handler(BaseHTTPRequestHandler):
         if device is None:
             return True  # the shared token has no scope, and never had one
         return method == "GET" or device["scopes"] == clients_store.ACT
+
+    def _workflow_actor(self, method: str, path: str, slug: str, action) -> str | None:
+        presented = self._presented()
+        if not presented.startswith(clients_store.WORKFLOW_PREFIX):
+            return None
+        identity = self.state.store().workflow_client(presented)
+        if identity is None:
+            self._refuse(401, contracts.UNAUTHENTICATED, "invalid workflow credential")
+            return ""
+        permitted = {
+            "viewer": (),
+            "operator": ("record-source", "start", "advance"),
+            "reviewer": ("approve", "reject"),
+        }
+        if (
+            path != "/api/v1/workflows"
+            or identity["company"] != slug
+            or (method != "GET" and action not in permitted[identity["role"]])
+        ):
+            self._refuse(403, contracts.FORBIDDEN, "workflow credential is out of scope")
+            return ""
+        return str(identity["id"])
 
     def _host_allowed(self) -> bool:
         """Reject a request whose Host is not one this console answers to.
@@ -355,8 +377,11 @@ class Handler(BaseHTTPRequestHandler):
             # Writes must come from our own page. Reads are exempt: they carry
             # no side effect, and a cross-site reader cannot see the response
             # anyway without CORS, which is never granted.
-            device = self._device()
-            if method == "POST" and not self._same_origin(device):
+            workflow_actor = self._workflow_actor(method, url.path, slug, body.get("action"))
+            if workflow_actor == "":
+                return
+            device = self._device() if workflow_actor is None else None
+            if method == "POST" and not self._same_origin(device or workflow_actor):
                 log.warning(
                     "refused cross-site POST %s from Origin %r",
                     url.path,
@@ -367,14 +392,14 @@ class Handler(BaseHTTPRequestHandler):
             # One check, both verbs, driven by the route's own `public` flag.
             # This used to run in do_POST only, which left every read endpoint
             # open even when the operator had configured a token.
-            if not route.public and not self._authorized(device):
+            if not route.public and workflow_actor is None and not self._authorized(device):
                 self._refuse(
                     401,
                     contracts.UNAUTHENTICATED,
                     "missing or wrong credential (Authorization: Bearer, or X-Corp-Token)",
                 )
                 return
-            if not self._in_scope(device, method):
+            if device is not None and not self._in_scope(device, method):
                 # A `read` device asking to act. Distinct from a 401 on purpose: the credential is
                 # good and the answer is still no, so a client must not respond by re-pairing.
                 self._refuse(
@@ -396,6 +421,7 @@ class Handler(BaseHTTPRequestHandler):
                 # The one header a handler is given, and it is given because a client on a bad
                 # connection has no other way to say "this is the request I already sent".
                 idempotency_key=(self.headers.get("Idempotency-Key") or "").strip()[:200],
+                actor=workflow_actor or (device["id"] if device else "local-operator"),
             )
             self._send(*route.handler(ctx))
         except RequestRefused as refused:

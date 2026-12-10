@@ -575,6 +575,83 @@ def v1_processes_post(ctx):
     return 200, {"ok": True, "process": result}
 
 
+def v1_workflows(ctx):
+    from ..app import workflow_catalogue, workflows
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    store = ctx.store()
+    if source_id := ctx.query.get("source_id"):
+        try:
+            source = workflows.read_source(store, ctx.slug, source_id)
+        except app_errors.Refused:
+            return contracts.refuse(404, contracts.NOT_FOUND, "workflow source not found")
+        return 200, {"ok": True, "source": source}
+    run_id = ctx.query.get("id")
+    if run_id:
+        try:
+            run = workflows.read(store, ctx.slug, run_id)
+        except app_errors.Refused:
+            return contracts.refuse(404, contracts.NOT_FOUND, "workflow run not found")
+        return 200, {"ok": True, "run": run}
+    return 200, {
+        "ok": True,
+        "definitions": workflow_catalogue.definitions(),
+        "runs": workflows.recent(store, ctx.slug),
+    }
+
+
+def v1_workflows_post(ctx):
+    from ..app import workflow_catalogue, workflows
+
+    _company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    store, body = ctx.store(), ctx.body
+    action, version = body.get("action"), body.get("version")
+    if action == "record-source" and isinstance(body.get("name"), str):
+        try:
+            source = workflows.save_source(store, ctx.slug, body["name"], body.get("content"))
+        except app_errors.Refused as exc:
+            return contracts.refuse(400, contracts.INVALID, str(exc))
+        return 200, {"ok": True, "source": source}
+    if type(version) is not int or version < 1:
+        return contracts.refuse(400, contracts.INVALID, "a positive version is required")
+    try:
+        if action == "start" and isinstance(body.get("name"), str):
+            plan = workflow_catalogue.definition(body["name"], version)
+            source_id = body.get("source_id", "")
+            if not isinstance(source_id, str):
+                return contracts.refuse(400, contracts.INVALID, "invalid source id")
+            run = workflows.start(
+                store, ctx.slug, plan, body.get("inputs"), ctx.idempotency_key, source_id=source_id
+            )
+        elif action in ("advance", "approve", "reject") and isinstance(body.get("id"), str):
+            run_id = body["id"]
+            if action == "advance":
+                pinned = workflows.read(store, ctx.slug, run_id)["plan"]
+                plan = workflow_catalogue.definition(pinned["name"], pinned["version"])
+                run = workflows.advance(store, ctx.slug, run_id, version, plan)
+            else:
+                run = workflows.decide(
+                    store,
+                    ctx.slug,
+                    run_id,
+                    version,
+                    action,
+                    body.get("output_sha256", ""),
+                    actor=ctx.actor,
+                )
+        else:
+            return contracts.refuse(400, contracts.INVALID, "invalid workflow action")
+    except app_errors.Refused as exc:
+        return contracts.refuse(400, contracts.INVALID, str(exc))
+    if run is None:
+        return contracts.refuse(409, contracts.CONFLICT, "the workflow checkpoint has changed")
+    return 200, {"ok": True, "run": run}
+
+
 def v1_documents_post(ctx):
     """Store one file the operator dropped on the console.
 
@@ -1303,7 +1380,8 @@ def v1_runs_stop(ctx):
 def session(ctx):
     # Tells the page whether it must send X-Corp-Token. It never serves the
     # token itself.
-    return 200, {"ok": True, "token_required": bool(cfg.get("CORP_UI_TOKEN", "").strip())}
+    required = bool(cfg.get("CORP_UI_TOKEN", "").strip()) or ctx.store().has_workflow_clients()
+    return 200, {"ok": True, "token_required": required}
 
 
 def ollama_get(ctx):

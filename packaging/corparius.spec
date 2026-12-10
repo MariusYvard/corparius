@@ -27,6 +27,7 @@ datas = [
     # target dir "corparius" must match paths.page_file(), which looks for
     # resource_dir()/"corparius"/"webui.html" under a frozen build.
     (str(ROOT / "corparius" / "webui.html"), "corparius"),
+    (str(ROOT / "corparius" / "workflow-evaluation-v1.json"), "corparius"),
     # The built console, if it is here. A directory this time rather than a file, and the target
     # must match paths.console_dir() -> resource_dir()/"corparius"/"api"/"static".
     #

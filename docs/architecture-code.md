@@ -1,15 +1,15 @@
-# Architecture du code : sept dossiers, cinq rangs, une règle
+# Architecture du code
 
-`docs/architecture.md` décrit la topologie **d'exécution** — la boucle de ticks, les dix
-agents, les paliers de modèles, la console. Ce document-ci décrit la structure **du code** :
-qui a le droit d'importer qui, et comment cette règle est tenue.
+[Le dossier d'architecture](architecture.md) décrit les composants à l'exécution,
+la persistance, la sécurité et le déploiement. Cette page détaille les
+dépendances autorisées entre les modules Python.
 
 Elle est tenue par un test, pas par de la bonne volonté : `tests/test_layers.py`. Voir
 l'[ADR 0007](adr/0007-les-couches-sont-des-rangs.md) pour la décision et sa mesure.
 
 ## Pourquoi
 
-Le paquet a atteint 23 050 lignes sur 53 modules, à plat. Rien ne surveillait rien. Mesuré à
+Le paquet a atteint 23 050 lignes sur 53 modules, à plat. Mesuré à
 ce moment-là :
 
 - le graphe d'imports **au niveau module est un DAG**, et les **cinq cycles du paquet
@@ -23,7 +23,21 @@ visée que sa forme plate ne le laisse croire.
 
 ## Les rangs
 
-Un module de rang *n* n'importe que des rangs **≤ n**. Jamais au-dessus.
+Un module de rang *n* peut importer des modules de rang **≤ n**. Le schéma indique
+l'ordre des rangs. Un import peut descendre de plusieurs rangs, sous réserve
+des contraintes propres au module.
+
+```mermaid
+flowchart TD
+    r6["6 · Transport<br/>HTTP, CLI et MCP"]
+    r5["5 · Services applicatifs<br/>contrats et cas d'utilisation"]
+    r4["4 · Domaine<br/>ordonnancement, agents et outils"]
+    r3["3 · Adaptateurs<br/>modèles et intégrations"]
+    r2["2 · Store<br/>façade, transactions et migrations"]
+    r1["1 · Configuration<br/>registres, permissions et paramètres"]
+    r0["0 · Noyau<br/>types et primitives"]
+    r6 --> r5 --> r4 --> r3 --> r2 --> r1 --> r0
+```
 
 | Rang | Dossier | Ce qui y vit | Ce qui n'y a pas le droit |
 | --- | --- | --- | --- |
@@ -31,9 +45,9 @@ Un module de rang *n* n'importe que des rangs **≤ n**. Jamais au-dessus.
 | 1 | `config/` | **fait** — `cfg`, `store_layer`, `settings`, `settings_spec`, `provider_table`, `permissions`, `secretbox` | le store, les fournisseurs, le domaine |
 | 2 | `store/` | **fait** — schéma, migrations, un mixin par table, la façade | tout ce qui est au-dessus |
 | 3 | `providers/` | **fait** — 17 modules : modèles, routage, courrier, déploiements, dépôts, prospects, matériel | le domaine, l'app, le transport |
-| 4 | `domain/` | `roster` ✅, exécuteur, `tools/{spec,effects,registry}` ✅, entreprise, documents, orchestrateur, site | **toute dépendance hôte** : `requests`, `subprocess`, `sqlite3`, `smtplib`, `imaplib`, `socket`, `time.sleep` |
-| 5 | `app/` | **10 services** — `settings`, `tasks`, `publish`, `companies`, `chat`, `directives`, `mail`, `skills`, `overview`, `errors` | le transport, et **jamais un paramètre `Ctx`** |
-| 6 | `api/`, `cli/` | HTTP, CLI, MCP | — rien n'importe ces dossiers |
+| 4 | Modules de domaine et `tools/` | Catalogue, exécuteur, effets métier, entreprise, documents et orchestrateur | Dépendances hôte directes, dont `requests`, `subprocess`, `sqlite3` et `socket` |
+| 5 | `app/` | Services applicatifs, dont les runs, la relecture et la démonstration | Le transport et ses objets `Ctx` |
+| 6 | `api/`, `cli/`, `mcp_server.py` | Adaptation HTTP, terminal et MCP | Les couches inférieures ne dépendent pas du transport |
 
 Le rang 0 porte aussi la seule strictesse mypy du paquet : `disallow_untyped_defs` s'applique
 à `corparius.kernel.*` en joker, pas en liste, pour qu'un nouveau module du kernel naisse
@@ -62,12 +76,12 @@ composer, voir l'[ADR 0006](adr/0006-sept-coutures-de-greffons.md)).
    `cfg` redevenait légale. Les composantes fortement connexes ont donc leur propre liste,
    `KNOWN_CYCLES`, avec l'étape qui dissout chacune. **Cinq au départ, zéro aujourd'hui.**
 
-## Où en est le chantier
+## Historique du découpage
 
 Étapes 1 à 7 faites, l'étape 8 commencée par son contrat. Les sept dossiers du plan existent —
 `kernel/`, `config/`, `store/`, `providers/`, `tools/`, `app/`, `api/` — plus `cli/`. Mesuré :
 
-| Compteur | Au plan | Aujourd'hui |
+| Compteur | Au plan | Relevé après découpage |
 | --- | --- | --- |
 | **Arêtes montantes** | 4 | **0** |
 | **Cycles d'imports** | 5 | **0** |

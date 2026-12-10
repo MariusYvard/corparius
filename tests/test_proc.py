@@ -97,6 +97,13 @@ def test_running_out_of_time_is_its_own_exception():
     assert isinstance(failed.value, proc.ProcError), "callers that do not care catch the base"
 
 
+def test_file_output_captures_diagnostics_and_honours_the_timeout():
+    out = proc.run(_py("import sys; sys.stderr.write('browser diagnostic')"), file_output=True)
+    assert out.tail() == "browser diagnostic"
+    with pytest.raises(proc.ProcTimeout):
+        proc.run(_py("import time; time.sleep(20)"), timeout=0.5, file_output=True)
+
+
 def test_the_cwd_is_honoured(tmp_path):
     """`_git` runs in a company folder, and getting this wrong would commit to whichever
     repository the process happened to start in."""

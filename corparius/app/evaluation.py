@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..providers.llm import UNREACHABLE
-from . import deliverables
+from . import deliverables, workflow_evaluation
 from .errors import Refused
 
 KIND = "brief_evaluation"
@@ -28,6 +28,10 @@ def recent(store) -> list[dict]:
 
 
 def run(store, settings, mode: str) -> dict:
+    if mode == "workflow-fixture":
+        report = workflow_evaluation.run()
+        saved = store.start_job(KIND, initial_result=report)
+        return {"id": saved["id"], **report}
     evidence: dict = {"provider": None, "model": None, "tokens": None}
     checks = []
     status = "passed"
@@ -58,7 +62,7 @@ def run(store, settings, mode: str) -> dict:
                 {"id": "time", "passed": any(s in text for s in ("10:00", "10 am", "10 a.m."))}
             )
     else:
-        raise Refused("evaluation mode must be fixture or local")
+        raise Refused("evaluation mode must be fixture, workflow-fixture or local")
     if not all(check["passed"] for check in checks):
         status = "failed"
     report = {"suite": SUITE, "mode": mode, "status": status, "checks": checks, **evidence}

@@ -45,20 +45,20 @@ def server(tmp_path, monkeypatch):
 
 def _call(srv, method, path, body=None, headers=None):
     conn = HTTPConnection("127.0.0.1", srv.socket.getsockname()[1], timeout=5)
-    conn.request(
-        method,
-        path,
-        json.dumps(body) if body is not None else None,
-        {"Content-Type": "application/json", **(headers or {})},
-    )
-    res = conn.getresponse()
-    data = (
-        json.loads(res.read() or b"{}")
-        if "json" in res.getheader("Content-Type", "")
-        else res.read()
-    )
-    conn.close()
-    return res.status, data
+    try:
+        conn.request(
+            method,
+            path,
+            json.dumps(body) if body is not None else None,
+            {"Content-Type": "application/json", **(headers or {})},
+        )
+        with conn.getresponse() as res:
+            data = res.read()
+            return res.status, (
+                json.loads(data or b"{}") if "json" in res.getheader("Content-Type", "") else data
+            )
+    finally:
+        conn.close()
 
 
 def test_serves_page_and_companies(server):
@@ -242,7 +242,13 @@ def test_ceo_chat_answers_offline_in_mock_mode(server):
     assert len(data["history"]) == 2
 
 
-def test_doctor_endpoint_reports_checks(server):
+def test_doctor_endpoint_reports_checks(server, monkeypatch):
+    from corparius import doctor
+
+    def unavailable(*args, **kwargs):
+        raise doctor.requests.ConnectionError("No model service in this HTTP test")
+
+    monkeypatch.setattr(doctor.requests, "get", unavailable)
     status, data = _call(server, "GET", "/api/doctor")
     assert status == 200 and data["ok"]
     names = {c["name"] for c in data["checks"]}

@@ -37,7 +37,7 @@ from corparius.store import clients as clients_store
 def server(tmp_path, monkeypatch):
     import shutil
 
-    from corparius.api.server import build_server
+    from corparius.api.server import build_server, drain_and_close
     from corparius.config import cfg
     from corparius.config.settings import Settings
 
@@ -57,6 +57,7 @@ def server(tmp_path, monkeypatch):
     yield srv
     srv.shutdown()
     srv.server_close()
+    drain_and_close(srv.RequestHandlerClass.state, join_timeout=30)
 
 
 def _call(srv, method, path, body=None, headers=None):

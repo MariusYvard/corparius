@@ -172,6 +172,22 @@ verify that the console starts from an installed wheel without Node.
 The console walks you through your first company; `corparius doctor` diagnoses the
 installation and says what to fix.
 
+The application has three entry points.
+
+| Interface | Start it |
+| --- | --- |
+| Web console (GUI) | Run `corparius ui` and open [the local console](http://127.0.0.1:8600/). The standalone downloads include the console. |
+| CLI | Run `corparius --help` to see the commands. |
+| MCP | Install the Python extra below and configure your MCP host to run `python -m corparius.mcp_server` over stdio. |
+
+Corparius v0.6.2 uses the MCP Python SDK 1.x.
+
+```bash
+python -m pip install "corparius[mcp]==0.6.2" "mcp<2"
+```
+
+[MCP tools and host configuration](docs/mcp.md)
+
 <details>
 <summary><b>CLI command reference</b> · <code>corparius &lt;command&gt; --help</code></summary>
 

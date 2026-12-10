@@ -1,29 +1,19 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
-    <img src="docs/banner.svg" alt="corparius: self-hosted autonomous AI micro-companies you run yourself" width="100%">
-  </picture>
-</p>
+# Corparius
 
-<p align="center">
+<p>
   <a href="https://github.com/MariusYvard/corparius/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MariusYvard/corparius/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0A1D48" alt="CI"></a>
-  <img src="https://img.shields.io/badge/python-3.10+-2456D3?style=flat-square&labelColor=0A1D48&logo=python&logoColor=white" alt="Python 3.10+">
   <a href="https://pypi.org/project/corparius/"><img src="https://img.shields.io/pypi/v/corparius?style=flat-square&labelColor=0A1D48&color=2456D3&label=pypi" alt="PyPI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2456D3?style=flat-square&labelColor=0A1D48" alt="MIT"></a>
-  <img src="https://img.shields.io/badge/self--hosted-first-537CD6?style=flat-square&labelColor=0A1D48" alt="Self-hosted first">
-  <img src="https://img.shields.io/badge/runs-offline%2C%20no%20keys-64B8D2?style=flat-square&labelColor=0A1D48" alt="Runs offline, no keys">
 </p>
 
-# corparius
+Corparius is a self-hosted desktop app and runtime for **scheduled agents and
+versioned business workflows**. In [v0.6.3](https://github.com/MariusYvard/corparius/releases/tag/v0.6.3),
+the portfolio demo runs locally with synthetic data. You can replay a form
+event, trace the handoff between two agents, and approve the exact message and
+destination before the simulated send.
 
-Corparius is a self-hosted runtime for **scheduled agents and versioned
-business workflows**. The ten-agent roster runs behind budgets and tool
-permissions. Workflows pin their inputs, pause for review and resume from
-durable checkpoints. The Svelte console and Python SDK expose the workflow API.
-
-The simulation runs locally without API keys. If you enable a cloud model,
-the request sends the selected task context to that provider.
-
+[Download v0.6.3](#download-v063) ·
+[Replay the portfolio demo](#replay-the-portfolio-demo) ·
 [Engineering walkthrough](#engineering-walkthrough) ·
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
@@ -40,25 +30,70 @@ the request sends the selected task context to that provider.
 [Contributing](#contributing) ·
 [License](#license)
 
+## Download v0.6.3
+
+| Platform | Download | Launch |
+| --- | --- | --- |
+| Windows x64 | [`corparius-windows-x64.exe`](https://github.com/MariusYvard/corparius/releases/download/v0.6.3/corparius-windows-x64.exe) | Double-click the executable. |
+| macOS Apple Silicon, 15+ | [`corparius-macos-arm64.zip`](https://github.com/MariusYvard/corparius/releases/download/v0.6.3/corparius-macos-arm64.zip) | Unzip and open `corparius.app`. |
+| macOS Intel, 15+ | [`corparius-macos-x64.zip`](https://github.com/MariusYvard/corparius/releases/download/v0.6.3/corparius-macos-x64.zip) | Unzip and open `corparius.app`. |
+| Linux x64 | [`corparius-linux-x64`](https://github.com/MariusYvard/corparius/releases/download/v0.6.3/corparius-linux-x64) | Run `chmod +x corparius-linux-x64 && ./corparius-linux-x64` in a graphical session. |
+
+The downloads include Python and the built console. The window runs against a
+local server and stops it when you close the app. See the system requirements,
+first-launch prompts and data locations in the [installation guide](docs/install.md).
+[Release notes](https://github.com/MariusYvard/corparius/releases/tag/v0.6.3) ·
+[SHA‑256 checksums](https://github.com/MariusYvard/corparius/releases/download/v0.6.3/SHA256SUMS)
+
+## Replay the portfolio demo
+
+![Corparius v0.6.3 desktop GUI awaiting review of a simulated parcel reply, with the destination and message visible](docs/screenshots/portfolio-review.png)
+
+1. Launch the desktop app and select the bundled **CVBoost** company (`example`).
+2. Open **Workflows → Portfolio case**. In French, select **Processus → Dossier de démonstration**.
+3. Click **Replay the form event**. The message **Duplicate accepted · same run** confirms the run ID was reused.
+4. Click **Run next step** twice. The intake agent qualifies the case, then the customer-care agent drafts the message. Review the destination `customer@example.invalid` and the message before clicking **Approve**.
+5. Click **Run next step** to finish the simulated send. Replay the event again to retrieve the completed run, or open **Inputs and fingerprints** to inspect the event, the handoff and the delivery receipt.
+
+![Corparius desktop GUI showing a completed portfolio run, a simulated delivery and confirmation that replay preserved the run](docs/screenshots/portfolio-receipt.png)
+
+### Reproduce a crash and recover the same receipt
+
+In an active Python 3.10+ virtual environment, run the matching example from
+the release checkout. It creates a disposable company and SQLite databases.
+
+```bash
+git clone --branch v0.6.3 --single-branch https://github.com/MariusYvard/corparius.git
+cd corparius
+python -m pip install "corparius==0.6.3"
+python -m examples.portfolio_case
+```
+
+The worker exits with code `73` after the simulated recipient commits in a
+separate SQLite database. On restart, Corparius recovers the committed receipt.
+Look for `state_after_resume: completed`, `recipient_records: 1` and
+`receipt.recovered: true` in the output.
+[Workflow and recovery design](docs/workflows.md#dossier-portfolio) ·
+[SDK event conformance](docs/sdk.md#événements-et-conformité-des-connecteurs)
+
 ## Engineering walkthrough
 
-Corparius v0.6.3 opens in a desktop window and gives an architecture reviewer three things to inspect in the
-same checkout. Follow the runtime in the diagrams, stop a workflow worker
-between two commits, and install an SDK extension that the real API can run.
-The two recipes use synthetic inputs, a disposable data directory and no API keys.
-[Release v0.6.3](https://github.com/MariusYvard/corparius/releases/tag/v0.6.3)
+Follow the runtime in the architecture diagram, exercise checkpoint recovery
+on the complaint workflow, or install an SDK extension and run it through the API.
+The recipes use synthetic inputs and disposable data directories.
 
 ### Architecture at a glance
 
 ```mermaid
 flowchart TB
-    ui["Svelte console"] --> api["HTTP API v1"]
+    ui["Desktop and web console"] --> api["HTTP API v1"]
     sdk["Python SDK client"] --> api
     api --> workflows["Versioned workflows<br/>pinned plans, sources and approvals"]
     api --> agents["Scheduled agents<br/>roles, budgets and permissions"]
     entry["CLI and MCP"] --> agents
     plugin["Installed Python extension"] --> workflows
     workflows --> store["Store and migrations"]
+    workflows --> recipient[("Portfolio recipient<br/>separate SQLite database")]
     agents --> store
     agents --> model["LangChain Core<br/>structured model calls"]
     workflows -->|"Complaint fixture"| model
@@ -118,21 +153,6 @@ The console offers a separate walkthrough for a lost acknowledgement. Open
 simulate the lost confirmation, reload and resume. The exported journal can
 be inspected offline. [Console demo and receipt](docs/showcase.md)
 
-### Run the portfolio case
-
-```bash
-python -m examples.portfolio_case
-```
-
-Submit a synthetic form twice, pass the case between two typed agent steps,
-and approve the exact message and destination. The example stops a worker
-after a simulated recipient commits to a separate SQLite database, then
-recovers the original receipt. Its JSON output includes the plan fingerprint,
-handoff provenance, reviewer identity, and the count of accepted deliveries.
-
-[Workflow and recovery design](docs/workflows.md#dossier-portfolio) ·
-[SDK event conformance](docs/sdk.md#événements-et-conformité-des-connecteurs)
-
 ### Install and run an SDK extension
 
 The example package declares an invoice review with an integer amount in cents
@@ -153,23 +173,11 @@ Expect `invoice-review-example`, a `40000`-cent EUR summary and
 
 ## Quick start
 
-Runs offline out of the box (mock LLM, SQLite). No keys, no models, no accounts.
+The default simulation runs offline with SQLite and a mock LLM. If you enable
+a cloud model, the request sends the selected task context to that provider.
+For the standalone app, see [the v0.6.3 downloads](#download-v063).
 
-**No Python, no terminal, no clone. Download one file and open it.** From the
-[latest release](https://github.com/MariusYvard/corparius/releases/latest):
-
-| System | Download | Then |
-| --- | --- | --- |
-| Windows x64 | `corparius-windows-x64.exe` | double-click (SmartScreen: More info → Run anyway) |
-| macOS (Apple Silicon) | `corparius-macos-arm64.zip` | unzip, right-click `corparius.app` → Open |
-| macOS (Intel, 15+) | `corparius-macos-x64.zip` | unzip, right-click `corparius.app` → Open |
-| Linux x64 | `corparius-linux-x64` | `chmod +x corparius-linux-x64 && ./corparius-linux-x64` |
-
-The builds are unsigned, so the OS shows a first-run warning; the steps above get
-past it. Your data lives in a per-OS folder, so a newer build keeps every company
-and setting. [docs/install.md](docs/install.md) has the exact screens.
-
-From source instead, double-click `start-windows.bat`, `start-macos.command` or
+From source, double-click `start-windows.bat`, `start-macos.command` or
 `start-linux.sh` (Python 3.10+ is the only prerequisite; it makes the venv,
 installs, prepares the example company and opens the console). Or a terminal:
 
@@ -187,11 +195,10 @@ verify that the console starts from an installed wheel without Node.
 The console walks you through your first company; `corparius doctor` diagnoses the
 installation and says what to fix.
 
-The application has three entry points.
-
 | Interface | Start it |
 | --- | --- |
-| Web console (GUI) | Run `corparius ui` and open [the local console](http://127.0.0.1:8600/). The standalone downloads include the console. |
+| Desktop GUI | Open the standalone download, or run `corparius-desktop` after installing the desktop extra. |
+| Web console | Run `corparius ui` and open [the local console](http://127.0.0.1:8600/). |
 | CLI | Run `corparius --help` to see the commands. |
 | MCP | Install the Python extra below and configure your MCP host to run `python -m corparius.mcp_server` over stdio. |
 

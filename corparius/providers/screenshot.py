@@ -193,8 +193,11 @@ def capture(
                 exe,
                 "--headless",
                 "--disable-gpu",
+                "--disable-background-networking",
                 "--no-sandbox",
                 "--hide-scrollbars",
+                # Keep a navigation that stalls on a subresource inside the process budget.
+                f"--timeout={max(1, min(8000, int(timeout * 800)))}",
                 f"--user-data-dir={profile}",
                 f"--window-size={int(width)},{int(height)}",
                 f"--screenshot={out}",

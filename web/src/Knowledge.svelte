@@ -8,9 +8,9 @@
   const endpoint = "/api/v1/knowledge";
   const labels = {
     fr: {
-      map: "Graphe de l’entreprise", controls: "Glisser pour tourner · molette pour zoomer · flèches et +/− au clavier",
+      map: "Graphe de la société", controls: "Glisser pour tourner · molette pour zoomer · flèches et +/− au clavier",
       reset: "Recentrer", select: "Sélectionner un nœud", all: "Tous les types", filter: "Type de nœud",
-      company: "Entreprise", agent: "Agent", task: "Tâche", memory: "Mémoire", workflow: "Processus",
+      company: "Société", agent: "Agent", task: "Tâche", memory: "Mémoire", workflow: "Processus",
       step: "Étape", run: "Exécution", document: "Document", contains: "contient",
       assigned: "est responsable de", remembered: "a mémorisé", stepLink: "étape", next: "étape suivante",
       execution: "exécution", references: "renvoie vers", performed_by: "pris en charge par",
@@ -18,7 +18,7 @@
       followUp: "Reprendre le contexte de la question précédente", resetTalk: "Nouvelle conversation",
       excerpt: "Extrait de réponse",
       model: "Synthétiser avec le modèle configuré", sending: "Cette option transmet les extraits retenus au modèle configuré.",
-      evidence: "Passages sources", insufficient: "Aucun passage pertinent dans cette entreprise.",
+      evidence: "Passages sources", insufficient: "Aucun passage pertinent dans cette société.",
       unavailable: "La synthèse n’a pas abouti. Les passages retrouvés restent disponibles.",
       linked: "Relations", none: "Sélectionnez un nœud pour voir ses relations.", line: "ligne",
     },

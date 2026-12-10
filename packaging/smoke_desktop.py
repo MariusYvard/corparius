@@ -148,7 +148,9 @@ def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | N
     outcome: dict[str, str] = {}
 
     def create_window(title, url, **kwargs):
-        window = native_create(title, url, hidden=True, **kwargs)
+        # Qt WebEngine can load the DOM of a hidden window without painting its canvas.
+        # The Linux job runs on a private Xvfb display, so exercise its visible render path.
+        window = native_create(title, url, hidden=expected_renderer != "qtwebengine", **kwargs)
         outcome["url"] = url
         started = threading.Event()
 

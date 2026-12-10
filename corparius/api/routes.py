@@ -63,6 +63,16 @@ ROUTES: tuple[Route, ...] = (
     Route("POST", "/api/v1/processes", handlers.v1_processes_post, needs_slug=True),
     Route("GET", "/api/v1/workflows", handlers.v1_workflows, needs_slug=True),
     Route("POST", "/api/v1/workflows", handlers.v1_workflows_post, needs_slug=True),
+    Route("GET", "/api/v1/knowledge", handlers.v1_knowledge, needs_slug=True),
+    Route("POST", "/api/v1/knowledge", handlers.v1_knowledge_post, needs_slug=True),
+    Route(
+        "POST",
+        "/api/v1/knowledge/speech",
+        handlers.v1_knowledge_speech,
+        needs_slug=True,
+        max_body=16384,
+    ),
+    Route("POST", "/api/v1/knowledge/dictation", handlers.v1_knowledge_dictation, needs_slug=True),
     Route("POST", "/api/v1/documents/delete", handlers.v1_documents_delete, needs_slug=True),
     # The one route in v1 with its own ceiling, and it belongs next to the route that needs it: a
     # global limit wide enough for a 6 MB PDF is a global limit wide enough for a flood through

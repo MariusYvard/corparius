@@ -13,14 +13,18 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 
+def _wait_for(window, expression: str):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if value := window.evaluate_js(expression):
+            return value
+        time.sleep(0.15)
+    raise AssertionError(f"Desktop control did not reach: {expression}")
+
+
 def _workflow(window) -> None:
     def wait_for(expression: str):
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
-            if value := window.evaluate_js(expression):
-                return value
-            time.sleep(0.15)
-        raise AssertionError(f"Desktop control did not reach: {expression}")
+        return _wait_for(window, expression)
 
     def click(label: str) -> None:
         pattern = json.dumps(label)
@@ -55,6 +59,55 @@ def _workflow(window) -> None:
     )
 
 
+def _knowledge(window) -> None:
+    tab = "#tab-knowledge"
+    panel = "#panel-knowledge"
+    _wait_for(window, f"!!document.querySelector('{tab}')")
+    window.evaluate_js(f"document.querySelector('{tab}').click()")
+    _wait_for(window, f"!!document.querySelector('{panel} option[value=\"doc:triage.md\"]')")
+    canvas = f"document.querySelector('{panel} canvas')"
+    _wait_for(window, f"{canvas}?.width > 20 && {canvas}?.height > 20")
+    assert window.evaluate_js(
+        "(() => {"
+        f"const canvas = {canvas};"
+        "const before = canvas.toDataURL();"
+        "canvas.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'}));"
+        "return canvas.toDataURL() !== before;"
+        "})()"
+    ), "Rotating the company graph did not change its projection"
+
+    def ask(question: str) -> None:
+        window.evaluate_js(
+            "(() => {"
+            f"const field = document.querySelector('{panel} input[maxlength=\"400\"]');"
+            f"field.value = {json.dumps(question)};"
+            "field.dispatchEvent(new Event('input', {bubbles: true}));"
+            "})()"
+        )
+        submit = f"document.querySelector('{panel} button[type=submit]')"
+        _wait_for(window, f"{submit} && !{submit}.disabled")
+        window.evaluate_js(f"{submit}.click()")
+
+    ask("What is the escalation threshold?")
+    _wait_for(
+        window,
+        f"document.querySelector('{panel} .answer')?.textContent.includes('Two incident reports')",
+    )
+    ask("And then?")
+    _wait_for(
+        window,
+        f"document.querySelector('{panel} ol.turns > li:last-child > strong')?.textContent === 'And then?' && "
+        f"document.querySelector('{panel} ol.turns > li:last-child .evidence')"
+        "?.textContent.includes('Notify the duty lead')",
+    )
+    assert window.evaluate_js(
+        f"[...document.querySelectorAll('{panel} ol.turns > li:last-child button')].some("
+        "button => { if (!button.textContent.includes('Handoff')) return false;"
+        "button.click(); return true; })"
+    ), "Could not select the related knowledge source"
+    _wait_for(window, f"document.querySelector('{panel} .inspect h3')?.textContent === 'handoff'")
+
+
 def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | None = None) -> None:
     os.environ.update(
         CORP_HOME=str(directory),
@@ -75,6 +128,13 @@ def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | N
     (company / "company.yaml").write_text(
         "slug: demo\nname: Desktop Demo\noffer:\n  product: Widgets\n", encoding="utf-8"
     )
+    documents = company / "documents"
+    documents.mkdir()
+    (documents / "triage.md").write_text(
+        "# Escalation threshold\n\nTwo incident reports in one hour. Follow [[handoff]].\n",
+        encoding="utf-8",
+    )
+    (documents / "handoff.md").write_text("# Handoff\n\nNotify the duty lead.\n", encoding="utf-8")
     native_create = webview.create_window
     outcome: dict[str, str] = {}
 
@@ -91,6 +151,7 @@ def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | N
                 renderer = webview.guilib.renderer
                 assert renderer == expected_renderer, (renderer, expected_renderer)
                 _workflow(window)
+                _knowledge(window)
                 outcome["renderer"] = renderer
             except Exception:
                 outcome["error"] = traceback.format_exc()
@@ -120,7 +181,9 @@ def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | N
     endpoint = urlsplit(outcome["url"])
     assert endpoint.hostname == "127.0.0.1" and endpoint.port is not None
     assert not port_in_use(endpoint.hostname, endpoint.port), "Desktop server is still listening"
-    print(f"{expected_renderer}: portfolio completed, window closed, port released.")
+    print(
+        f"{expected_renderer}: portfolio and knowledge graph completed, window closed, port released."
+    )
 
 
 if __name__ == "__main__":

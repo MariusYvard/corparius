@@ -247,4 +247,4 @@ def test_every_tab_has_a_nav_label():
     assert keys == set(ids), (
         f"labels with no tab: {sorted(keys - set(ids))}; tabs with no label: {sorted(set(ids) - keys)}"
     )
-    assert len(ids) == 8 and "workflows" in ids
+    assert len(ids) == 9 and {"workflows", "knowledge"} <= set(ids)

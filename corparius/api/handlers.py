@@ -575,6 +575,100 @@ def v1_processes_post(ctx):
     return 200, {"ok": True, "process": result}
 
 
+def v1_knowledge(ctx):
+    from ..app import knowledge
+    from ..providers import knowledge_voice
+
+    company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    index = knowledge.snapshot(ctx.store(), ctx.slug, company)
+    graph = index["graph"]
+    return 200, {
+        "ok": True,
+        "revision": index["revision"],
+        "nodes": graph["nodes"],
+        "links": graph["links"],
+        "voice": knowledge_voice.capabilities(),
+    }
+
+
+def v1_knowledge_post(ctx):
+    from ..app import knowledge
+
+    company, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    question = ctx.body.get("question")
+    generate = ctx.body.get("generate", False)
+    lang = ctx.body.get("lang", "en")
+    previous_question = ctx.body.get("previous_question", "")
+    if (
+        not isinstance(question, str)
+        or not question.strip()
+        or len(question) > 400
+        or type(generate) is not bool
+        or lang not in ("fr", "en")
+        or not isinstance(previous_question, str)
+        or len(previous_question) > 400
+    ):
+        return contracts.refuse(400, contracts.INVALID, "Provide a question of 1–400 characters")
+    index = knowledge.snapshot(ctx.store(), ctx.slug, company)
+    result = knowledge.answer(
+        index,
+        question.strip(),
+        state.fresh_settings(),
+        generate=generate,
+        lang=lang,
+        previous_question=previous_question.strip(),
+    )
+    return 200, {"ok": True, **result}
+
+
+def v1_knowledge_speech(ctx):
+    from ..providers import knowledge_voice
+
+    _, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    text = ctx.body.get("text")
+    lang = ctx.body.get("lang", "en")
+    if (
+        not isinstance(text, str)
+        or not text.strip()
+        or len(text) > knowledge_voice.MAX_SPEECH_CHARS
+        or lang not in ("fr", "en")
+    ):
+        return contracts.refuse(400, contracts.INVALID, "Provide text and a supported language")
+    try:
+        return 200, knowledge_voice.synthesize(text.strip(), lang), "audio/wav"
+    except knowledge_voice.Unavailable:
+        return contracts.refuse(503, contracts.INTERNAL, "Local speech synthesis is unavailable")
+
+
+def v1_knowledge_dictation(ctx):
+    from ..providers import knowledge_voice
+
+    _, refusal = adapters.for_company(ctx.slug)
+    if refusal:
+        return refusal
+    recording = ctx.body.get("recording")
+    lang = ctx.body.get("lang", "en")
+    if not isinstance(recording, str) or lang not in ("fr", "en"):
+        return contracts.refuse(
+            400, contracts.INVALID, "Provide a recording and a supported language"
+        )
+    try:
+        transcript = knowledge_voice.transcribe(base64.b64decode(recording, validate=True), lang)
+    except ValueError:
+        return contracts.refuse(
+            400, contracts.INVALID, "Expected a WAV recording of up to 15 seconds"
+        )
+    except knowledge_voice.Unavailable:
+        return contracts.refuse(503, contracts.INTERNAL, "Local transcription is unavailable")
+    return 200, {"ok": True, "transcript": transcript}
+
+
 def v1_workflows(ctx):
     from ..app import workflow_catalogue, workflows
 

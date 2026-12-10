@@ -53,10 +53,11 @@ export async function get(path, { token = "", revalidate = true } = {}) {
   return body;
 }
 
-export async function post(path, payload, { token = "", idempotencyKey = "" } = {}) {
+export async function post(path, payload, { token = "", idempotencyKey = "", binary = false, signal } = {}) {
   const headers = { "Content-Type": "application/json", ...credential(token) };
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(payload ?? {}) });
+  const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(payload ?? {}), signal });
+  if (binary && res.ok) return res.blob();
   const body = await res.json();
   if (!res.ok || body?.ok === false) throw new Refused(res.status, body);
   return body;

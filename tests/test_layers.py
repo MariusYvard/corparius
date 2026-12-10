@@ -59,6 +59,7 @@ RANKS: dict[str, int] = {
     "kernel/records": 0,
     "kernel/httpkit": 0,
     "kernel/workflow": 0,
+    "kernel/knowledge": 0,
     "inbox": 0,
     # Rank 1, not 0, and deliberately: `secretbox` kept the policy — where the passphrase
     # comes from, whether the feature is on — which is knowledge of configuration. Only the
@@ -120,6 +121,7 @@ RANKS: dict[str, int] = {
     "providers/hardware": 3,
     "providers/integrations": 3,
     "providers/leadsource": 3,
+    "providers/knowledge_voice": 3,
     "providers/llm": 3,
     "providers/mailbox": 3,
     "providers/modelinfo": 3,
@@ -222,6 +224,7 @@ RANKS: dict[str, int] = {
     "app/simulated_recipient": 5,
     "app/workflow_catalogue": 5,
     "app/portfolio": 5,
+    "app/knowledge": 5,
     "app/workflow_evaluation": 5,
     "app/workflows": 5,
     "app/processes": 5,

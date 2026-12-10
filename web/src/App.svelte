@@ -27,6 +27,7 @@
   import Settings from "./Settings.svelte";
   import Showcase from "./Showcase.svelte";
   import Workflows from "./Workflows.svelte";
+  import Knowledge from "./Knowledge.svelte";
   import { get, post, Refused } from "./api.js";
   import { LANGUAGES, load, translator } from "./i18n.js";
   import { loadTheme } from "./theme.js";
@@ -106,6 +107,7 @@
   const TABS = [
     { id: "overview", component: Overview },
     { id: "workflows", component: Workflows },
+    { id: "knowledge", component: Knowledge },
     { id: "operations", component: Operations },
     { id: "documents", component: Documents },
     { id: "providers", component: Providers },

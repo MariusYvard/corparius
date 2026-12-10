@@ -468,6 +468,7 @@ approved platform. That fact lives in a public register, not in this code.
 | `docs/architecture.md` | architecture diagrams, agent execution, data, recovery, security and deployment |
 | [Data persistence](docs/persistance.md) | storage layout, SQLite transactions, backup and recovery |
 | [Versioned workflows](docs/workflows.md) and [Python SDK](docs/sdk.md) | reusable business workflows, project access, extension development and HTTP client |
+| [Company knowledge graph](docs/knowledge.md) | interactive 3D map and local GraphRAG with source passages and relationship paths |
 | `docs/architecture-code.md` | seven directories, seven ranks, and the test that enforces the rule |
 | `docs/adr/` | architecture decisions, one per file, each carrying its measurement |
 | `docs/console.md` | the operator console (API, security model) |

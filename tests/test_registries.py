@@ -98,7 +98,7 @@ ALL_SRC = "\n".join(SRC.values())
 # 143: `app/guidance`, what the operator should do next and where. The CEO tab could answer
 # questions and could not answer *the* question — somebody who does not know what to do has
 # nothing to type.
-MODULE_COUNT = 165  # adds the portfolio workflow and SDK connector conformance
+MODULE_COUNT = 168  # adds the local knowledge voice provider
 
 
 def test_every_source_file_is_scanned():

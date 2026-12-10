@@ -182,7 +182,7 @@ def test_no_string_renders_as_a_raw_key_in_either_language(tmp_path):
     # 633 after adding the run history, its filters, and the receipt details.
     # Six strings name the workflow suite and its four acceptance cases.
     # Two more label the dedicated Workflows tab.
-    assert result["counts"] == {"en": 737, "fr": 737}, result["counts"]
+    assert result["counts"] == {"en": 739, "fr": 739}, result["counts"]
     for lang, keys in result["raw"].items():
         assert not keys, f"{lang} would render these as raw keys on screen: {keys[:10]}"
 

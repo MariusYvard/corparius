@@ -66,7 +66,16 @@ def _knowledge(window) -> None:
     window.evaluate_js(f"document.querySelector('{tab}').click()")
     _wait_for(window, f"!!document.querySelector('{panel} option[value=\"doc:triage.md\"]')")
     canvas = f"document.querySelector('{panel} canvas')"
-    _wait_for(window, f"{canvas}?.width > 20 && {canvas}?.height > 20")
+    _wait_for(
+        window,
+        "(() => {"
+        f"const canvas = {canvas};"
+        "const context = canvas?.getContext('2d');"
+        "if (!context || !canvas.width || !canvas.height) return false;"
+        "return context.getImageData(0, 0, canvas.width, canvas.height).data"
+        ".some((value, index) => index % 4 === 3 && value > 0);"
+        "})()",
+    )
     assert window.evaluate_js(
         "(() => {"
         f"const canvas = {canvas};"

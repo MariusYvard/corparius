@@ -336,8 +336,8 @@ def _deploy_site(ctx) -> ToolResult:
             # address and the pages that actually exist, then re-uploaded — a sitemap
             # that disagrees with where the site lives tells a crawler to index
             # somebody else.
-            for name, text in sitegen_companions.companions_for_folder(out_dir, url).items():
-                (out_dir / name).write_text(text, encoding="utf-8")
+            for name, content in sitegen_companions.companions_for_folder(out_dir, url).items():
+                (out_dir / name).write_text(content, encoding="utf-8")
             pointed = sitegen_head.point_absolute_tags(out_dir, url)
             again = deploy.deploy_result(str(out_dir))
             line += (

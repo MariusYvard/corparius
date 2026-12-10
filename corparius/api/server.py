@@ -14,6 +14,7 @@ import hmac
 import json
 import logging
 import threading
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -61,7 +62,11 @@ class Handler(BaseHTTPRequestHandler):
     # object rather than the `state` module: it is only ever reached as an attribute
     # (`self.state` here, `RequestHandlerClass.state` in six test files), so it shadows nothing.
     state: UiState
+    desktop = False
     server_version = "corparius-ui"
+
+    def _cross_origins(self) -> frozenset[str]:
+        return frozenset() if self.desktop else _allowed_origins()
 
     def log_message(self, fmt, *args):  # quiet by default, keep the app log
         log.debug("%s " + fmt, self.address_string(), *args)
@@ -124,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         # let the page read it, which looks exactly like the server being down. Only for an
         # allow-listed origin, and echoed from the list rather than from the request.
         origin = (self.headers.get("Origin") or "").strip()
-        if origin and origin in _allowed_origins():
+        if origin and origin in self._cross_origins():
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.end_headers()
@@ -258,6 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         identity: the request still arrives with Host: evil.com.
         """
         host = httpkit.host_only(self.headers.get("Host") or "")
+        if self.desktop:
+            return host == "127.0.0.1"
         allowed = {
             h.strip().lower() for h in cfg.get("CORP_UI_ALLOWED_HOSTS", "").split(",") if h.strip()
         }
@@ -312,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
             return False  # "null" origin: a sandboxed iframe or a file:// page
         if parsed.netloc.lower() == (self.headers.get("Host") or "").strip().lower():
             return True
-        return origin in _allowed_origins()
+        return origin in self._cross_origins()
 
     def _drain_body(self) -> None:
         """Read the announced body so a refusal reaches the client instead of a reset.
@@ -451,7 +458,7 @@ class Handler(BaseHTTPRequestHandler):
         a client that cannot tell "not allowed" from "allowed but silent" retries forever.
         """
         origin = (self.headers.get("Origin") or "").strip()
-        if origin and origin in _allowed_origins():
+        if origin and origin in self._cross_origins():
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -479,22 +486,29 @@ def build_server(
     host: str | None = None,
     port: int | None = None,
     env_file: Path | None = None,
+    *,
+    desktop: bool = False,
 ) -> ThreadingHTTPServer:
     path = env_file or ROOT / ".env"
     cfg.set_dotenv_path(path)  # the console and the resolver must agree on it
     ui = UiState(settings, path)
+    handler = type("BoundHandler", (Handler,), {"state": ui, "desktop": desktop})
+    address = "127.0.0.1" if desktop else host or settings.ui_host
+    server = ThreadingHTTPServer((address, settings.ui_port if port is None else port), handler)
     # A job left `running` by a process that is gone becomes `interrupted`, here, before anything
     # can ask. Not resumed: "it stopped, start it again" is honest, and picking it up silently
     # would claim the ticks it did not run and the day boundary it never banked. The comparison is
     # on a per-process token rather than the PID, because a reused PID would make a dead run look
     # live forever — see `store/jobs.py`.
-    orphans = ui.store().interrupt_orphans()
+    try:
+        orphans = ui.store().interrupt_orphans()
+    except BaseException:
+        server.server_close()
+        ui.close()
+        raise
     if orphans:
         log.info("marked %d job(s) interrupted: %s", len(orphans), ", ".join(orphans))
-    handler = type("BoundHandler", (Handler,), {"state": ui})
-    return ThreadingHTTPServer(
-        (host or settings.ui_host, settings.ui_port if port is None else port), handler
-    )
+    return server
 
 
 def port_in_use(host: str, port: int) -> bool:
@@ -512,13 +526,19 @@ def port_in_use(host: str, port: int) -> bool:
             return False
 
 
-def serve(settings: Settings, host: str | None = None, port: int | None = None) -> int:
+def serve(
+    settings: Settings,
+    host: str | None = None,
+    port: int | None = None,
+    *,
+    display: Callable[[str], None] | None = None,
+) -> int:
     from .. import plugins
 
     plugins.load()  # no-op unless CORP_PLUGINS_ENABLED; extends the registries
     want = settings.ui_port if port is None else port
-    host = host or settings.ui_host
-    if port_in_use(host, want):
+    host = "127.0.0.1" if display is not None else host or settings.ui_host
+    if want and port_in_use(host, want):
         print(
             f"corparius: port {want} is already in use. Another console may be "
             f"running (open http://127.0.0.1:{want}), or pick a free port: "
@@ -526,7 +546,7 @@ def serve(settings: Settings, host: str | None = None, port: int | None = None) 
         )
         return 1
     try:
-        server = build_server(settings, host, port)
+        server = build_server(settings, host, port, desktop=display is not None)
     except OSError as exc:
         print(f"corparius: could not start the console on {host}:{want}: {exc}")
         return 1
@@ -534,11 +554,28 @@ def serve(settings: Settings, host: str | None = None, port: int | None = None) 
     log.info("operator console on http://%s:%d (Ctrl+C to stop)", bound[0], bound[1])
     print(f"corparius console: http://{bound[0]}:{bound[1]}")
     try:
-        server.serve_forever()
+        if display is None:
+            server.serve_forever()
+        else:
+            worker = threading.Thread(
+                target=server.serve_forever, name="corparius-desktop-http", daemon=True
+            )
+            worker.start()
+            try:
+                display(f"http://{bound[0]}:{bound[1]}/app/")
+            finally:
+                server.shutdown()
+                worker.join()
     except KeyboardInterrupt:
-        server.shutdown()
+        pass
     finally:
-        drain_and_close(server.RequestHandlerClass.state)  # type: ignore[attr-defined]  # injected in build_server
+        server.server_close()
+        try:
+            drain_and_close(server.RequestHandlerClass.state)  # type: ignore[attr-defined]  # injected
+        finally:
+            if display is not None:
+                # The settings resolver holds its own read-only SQLite connection.
+                cfg.invalidate()
     return 0
 
 

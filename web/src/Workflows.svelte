@@ -1,7 +1,7 @@
 <script>
   import { get, post } from "./api.js";
 
-  let { company, token, lang } = $props();
+  let { company, token, lang, active } = $props();
   const endpoint = "/api/v1/workflows";
   const fixtures = {
     complaint: { reference: "A-104", version: 1 },
@@ -18,6 +18,8 @@
       "portfolio-case": "Portfolio case", "triage-case": "Triage the case",
       "draft-action": "Draft the action", "deliver-action": "Send the simulated message",
       replay: "Replay the form event", replayed: "Duplicate accepted · same run",
+      start: "Start a workflow", recent: "Recent runs", empty: "No runs for this company yet.",
+      destination: "Destination", message: "Message", actionData: "Action details",
     },
     fr: {
       title: "Processus versionnés", complaint: "Réclamation colis", "quote-review": "Revue de devis",
@@ -29,6 +31,9 @@
       "portfolio-case": "Dossier de démonstration", "triage-case": "Qualifier le dossier",
       "draft-action": "Préparer l’action", "deliver-action": "Envoyer le message simulé",
       replay: "Rejouer l’événement du formulaire", replayed: "Doublon reçu · même exécution",
+      start: "Lancer un processus", recent: "Exécutions récentes",
+      empty: "Aucune exécution pour cette entreprise.",
+      destination: "Destinataire", message: "Message", actionData: "Détail de l’action",
     },
   };
   let copy = $derived(labels[lang] || labels.en);
@@ -39,6 +44,8 @@
   let failure = $state("");
   let busy = $state(false);
   let replayed = $state(false);
+  let loaded = $state(false);
+  let intent = $derived(run?.steps.at(-1)?.approval_request?.intent);
   let key = "";
   let keyPlan = "";
 
@@ -50,6 +57,7 @@
       if (scope !== company || credential !== token) return;
       entries = result.runs;
       definitions = result.definitions.filter(plan => Object.hasOwn(fixtures, plan.name));
+      loaded = true;
       if (!entries.some(item => item.id === selected)) selected = entries[0]?.id || "";
     } catch (error) {
       if (scope === company && credential === token) failure = error.message;
@@ -59,7 +67,7 @@
   $effect(() => {
     const scope = company;
     const credential = token;
-    if (scope) void load(scope, credential);
+    if (active && scope) void load(scope, credential);
   });
 
   async function submit(action, plan = null) {
@@ -117,17 +125,25 @@
 </script>
 
 <section class="card workflows" aria-label={copy.title} aria-busy={busy}>
-  <h2>{copy.title}</h2>
-  {#each definitions as plan (`${plan.name}:${plan.version}`)}
-    <button disabled={busy} onclick={() => submit("start", plan)}>{copy[plan.name]} · v{plan.version}</button>
-  {/each}
+  <h2>{copy.start}</h2>
+  <div class="workflow-actions">
+    {#each definitions as plan (`${plan.name}:${plan.version}`)}
+      <button disabled={busy} onclick={() => submit("start", plan)}>{copy[plan.name]} · v{plan.version}</button>
+    {/each}
+  </div>
+</section>
+
+<section class="card workflows" aria-label={copy.recent} aria-busy={busy}>
+  <h2>{copy.recent}</h2>
   {#if failure}<p class="banner danger" role="alert">{failure}</p>{/if}
   {#if entries.length}
-    <select aria-label={copy.title} bind:value={selected} disabled={busy}>
+    <select aria-label={copy.recent} bind:value={selected} disabled={busy} onchange={() => { replayed = false; }}>
       {#each entries as entry (entry.id)}
         <option value={entry.id}>{copy[entry.plan.name] || entry.plan.name} · {copy[entry.state]} · {entry.id}</option>
       {/each}
     </select>
+  {:else if loaded}
+    <p>{copy.empty}</p>
   {/if}
   {#if run}
     <p role="status">{copy[run.state]}</p>
@@ -151,7 +167,18 @@
     {#if run.state === "ready"}
       <button class="primary" disabled={busy} onclick={() => submit("advance")}>{copy.next}</button>
     {:else if run.state === "review"}
-      <pre>{JSON.stringify(run.steps.at(-1).output, null, 2)}</pre>
+      {#if intent}
+        <dl class="intent">
+          <dt>{copy.destination}</dt><dd>{intent.destination}</dd>
+          <dt>{copy.message}</dt><dd>{intent.arguments.body}</dd>
+        </dl>
+        <details>
+          <summary>{copy.actionData}</summary>
+          <pre>{JSON.stringify(intent, null, 2)}</pre>
+        </details>
+      {:else}
+        <pre>{JSON.stringify(run.steps.at(-1).output, null, 2)}</pre>
+      {/if}
       <button class="primary" disabled={busy} onclick={() => submit("approve")}>{copy.approve}</button>
       <button disabled={busy} onclick={() => submit("reject")}>{copy.reject}</button>
     {/if}
@@ -166,5 +193,9 @@
   .workflows { margin-block: 1rem; }
   button, select { margin: .25rem .4rem .25rem 0; }
   select { max-width: 100%; }
+  .workflow-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .intent { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; }
+  .intent dt { font-weight: 600; }
+  .intent dd { margin: 0; overflow-wrap: anywhere; }
   pre { max-height: 22rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>

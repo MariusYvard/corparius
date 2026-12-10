@@ -105,6 +105,7 @@
   // opens onto nothing, which is the same lie as a button that does nothing.
   const TABS = [
     { id: "overview", component: Overview },
+    { id: "workflows", component: Workflows },
     { id: "operations", component: Operations },
     { id: "documents", component: Documents },
     { id: "providers", component: Providers },
@@ -410,13 +411,9 @@
       {#if shown.id === "overview"}
         <button class="quiet" onclick={() => showPractice(true)}>{t("practice.open")}</button>
         <button class="quiet" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
+        <button class="quiet" onclick={() => pickTab("workflows")}>{t("nav.workflows")}</button>
       {/if}
     </header>
-    {#if shown.id === "overview" && meta.capabilities.business_workflows}
-      {#key company}
-        <Workflows {company} {token} {lang} />
-      {/key}
-    {/if}
     {#each TABS as entry (entry.id)}
       {#if built.includes(entry.id)}
         <!-- `enter` plays once, when the panel is built, because that is the only time there is

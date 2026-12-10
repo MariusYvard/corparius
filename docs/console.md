@@ -29,6 +29,42 @@ CI ; le wheel et le binaire gelé servent le résultat sans Node installé.
 
 ## Lancement
 
+### Application de bureau
+
+Depuis la racine du dépôt, installez l’interface et construisez la console.
+
+```bash
+npm ci --prefix web
+npm run build --prefix web
+python -m pip install -e ".[desktop]"
+corparius-desktop
+```
+
+Sous Windows, le lanceur `corparius-desktop.exe` se trouve dans `Scripts`
+dans l’environnement Python utilisé. Il ouvre une fenêtre sans terminal.
+Le moteur embarqué utilise WebView2 sous Windows et WKWebView sous macOS.
+Sous Linux, installez l’extra `desktop-linux` à la place de `desktop`
+pour utiliser Qt et PySide6. [Prérequis de pywebview](https://pywebview.flowrl.com/guide/installation)
+
+La fenêtre utilise la même configuration, les mêmes entreprises et la
+même base SQLite que la console web. Son serveur écoute sur `127.0.0.1`
+et s’arrête avec la fenêtre. Fermez la console web si elle occupe déjà
+le port. Pour choisir le port ou voir les diagnostics dans le terminal,
+utilisez `corparius ui --desktop --port 8601`. Une installation qui exige
+un jeton garde la même authentification dans la fenêtre. La session du
+moteur web est privée et vous demandera de ressaisir le jeton au prochain lancement.
+
+L’application de bureau est livrée par le paquet Python et utilisable
+depuis le dépôt. La fenêtre native dépend de l’extra installé.
+
+La CI ouvre la fenêtre avec WKWebView sous macOS et Qt WebEngine sous
+Linux (Xvfb). Elle lance le dossier de démonstration, rejoue l’événement,
+approuve le message fictif et vérifie que le port est libéré à la fermeture.
+Le [script de recette](../packaging/smoke_desktop.py) accepte aussi
+`edgechromium` sous Windows.
+
+### Console dans le navigateur
+
 ```bash
 python -m corparius.cli ui                # 127.0.0.1:8600
 python -m corparius.cli ui --port 9000    # port choisi
@@ -36,6 +72,11 @@ CORP_UI_HOST et CORP_UI_PORT font la même chose depuis .env
 ```
 
 ## Onglets
+
+**Processus** donne accès aux workflows versionnés, dont le dossier de
+démonstration. La validation affiche le destinataire et le message avant
+décision. Les étapes, les reçus et les empreintes sont consultables depuis
+l’exécution. Voir [le scénario de reprise](workflows.md#dossier-portfolio).
 
 Overview donne le pouls de la company. « En attente de vous » mène la ligne et se clique : le portail humain est le sujet du produit, il n'a pas à se chercher. Suivent l'avancement des tâches, la dépense par agent, les métriques de flux lean (débit, encours, goulot, défauts, attente), le site de vente et les paiements. Operations regroupe la file d'approbations HITL (décision inline avec note), le backlog kanban (arbitrage et édition de titre ou de priorité en place), la sauvegarde et le journal des actions. Documents porte les fichiers de l'entreprise: une zone de glisser-déposer, puis la liste de ce qui est au dossier avec, par ligne, la provenance (déposé par vous ou écrit par l'entreprise), l'état vis-à-vis du budget d'invite, le texte extrait derrière un dépli et un bouton pour le retirer. Voir `docs/documents.md`. Providers expose les bascules d'exécution (mock, cloud, Claude Code), les tiers de routage, la saisie des clés par provider et le préflight qui prouve par un vrai appel ce que le compte peut réellement appeler — y compris s'il sait lire une image, testé en lui en envoyant une. CEO est une conversation avec l'agent CEO, alimentée par l'état réel de la company. Réglages contient l'éditeur de société et toute la configuration.
 

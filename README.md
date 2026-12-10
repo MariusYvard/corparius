@@ -203,6 +203,10 @@ python -m pip install "corparius[mcp]==0.6.2" "mcp<2"
 
 [MCP tools and host configuration](docs/mcp.md)
 
+For a dedicated desktop window, install the `desktop` extra from a built
+checkout or wheel, then launch `corparius-desktop`. On Linux use the
+`desktop-linux` extra. [Desktop setup](docs/console.md#application-de-bureau)
+
 <details>
 <summary><b>CLI command reference</b> · <code>corparius &lt;command&gt; --help</code></summary>
 

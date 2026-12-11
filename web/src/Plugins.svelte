@@ -1,4 +1,6 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
+  import PageSections from "./PageSections.svelte";
   /**
    * The seventh and last tab: what extends corparius, and what this company knows in prose.
    *
@@ -113,17 +115,13 @@
   let skills = $derived(data?.skills ?? []);
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
-{#if said}<p class="banner ok">{said}</p>{/if}
+<PanelFeedback {t} {failure} loading={!(data)} retry={!(data) ? load : undefined} {said} />
 
-{#if !data}
-  <p class="muted">{t("docs.reading")}</p>
-{:else}
+{#if data}
+  <PageSections label={t("shell.sections")} items={[
+    ["plugins-skills", t("sk.title")],
+    ["plugins-extensions", t("pl.title")],
+  ]} />
   <!-- Two columns: the registry is sparse by design and the skills list is the long one.
 
        There was a dot texture behind this panel, for presence. It is gone: the banners on this page use
@@ -136,7 +134,7 @@
        running to ~1035px and the page grew an L-shaped hole in its bottom-left quadrant. The long
        card belongs in the wide slot; that it is also the more interesting one is a bonus. -->
   <section class="card">
-    <h2>{t("sk.title")}</h2>
+    <h2 id="plugins-skills" tabindex="-1">{t("sk.title")}</h2>
     <p class="desc">{t("sk.intro")}</p>
     {#if !data.skills_enabled}
       <p class="banner warn small">{t("sk.off")}</p>
@@ -214,7 +212,7 @@
 
   <section class="card">
     <div>
-    <h2>{t("pl.title")}</h2>
+    <h2 id="plugins-extensions" tabindex="-1">{t("pl.title")}</h2>
     <p class="desc">{t("pl.intro")}</p>
     <!-- Said before the list rather than after: an operator who enables a plugin while the feature is
          off has done everything right and nothing will happen. -->

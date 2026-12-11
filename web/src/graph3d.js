@@ -4,6 +4,10 @@ export const colors = {
   workflow: "#79dec1", step: "#97c9b3", run: "#f2ae82", document: "#90ddec",
 };
 
+function relationKey(source, relation, target) {
+  return JSON.stringify([source, relation, target]);
+}
+
 function layout(nodes, links) {
   const points = nodes.map((node, i) => {
     const z = 1 - 2 * (i + .5) / nodes.length;
@@ -14,7 +18,7 @@ function layout(nodes, links) {
   const positions = new Map(points.map(n => [n.id, n]));
   const edges = links.flatMap(link => {
     const a = positions.get(link.source), b = positions.get(link.target);
-    return a && b ? [{ a, b, relation: link.relation }] : [];
+    return a && b ? [{ a, b, relation: link.relation, key: relationKey(link.source, link.relation, link.target) }] : [];
   });
   for (let iteration = 0; iteration < 35; iteration++) {
     const cooling = 1 - iteration / 40;
@@ -46,7 +50,7 @@ function layout(nodes, links) {
 export function graph3d(canvas, onSelect) {
   const ctx = canvas.getContext("2d");
   let scene = { points: [], edges: [] };
-  let selected = "", highlighted = new Set(), dots = [];
+  let selected = "", highlighted = new Set(), traced = new Set(), dots = [];
   let yaw = -.3, pitch = .18, zoom = 1, drag;
 
   function draw() {
@@ -71,10 +75,11 @@ export function graph3d(canvas, onSelect) {
       };
     }).sort((a, b) => a.depth - b.depth);
     const lookup = new Map(dots.map(dot => [dot.point.id, dot]));
-    for (const { a, b } of scene.edges) {
+    for (const { a, b, key } of scene.edges) {
       const from = lookup.get(a.id), to = lookup.get(b.id);
-      const active = selected === a.id || selected === b.id || (highlighted.has(a.id) && highlighted.has(b.id));
-      ctx.strokeStyle = active ? "#77decbb3" : "#6c88b647";
+      const active = traced.has(key);
+      const neighbor = selected === a.id || selected === b.id;
+      ctx.strokeStyle = active ? "#77decb" : neighbor ? "#6c88b6b3" : "#6c88b647";
       ctx.lineWidth = active ? 2 : 1;
       ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
     }
@@ -104,6 +109,7 @@ export function graph3d(canvas, onSelect) {
   }
 
   function pointerDown(event) {
+    canvas.focus({ preventScroll: true });
     drag = { startX: event.clientX, startY: event.clientY, yaw, pitch };
     canvas.setPointerCapture(event.pointerId);
   }
@@ -124,8 +130,12 @@ export function graph3d(canvas, onSelect) {
     drag = undefined;
   }
   function wheel(event) {
+    if (document.activeElement !== canvas) return;
     event.preventDefault();
-    zoom = Math.min(3, Math.max(.45, zoom * Math.exp(-event.deltaY * .0015)));
+    zoomBy(Math.exp(-event.deltaY * .0015));
+  }
+  function zoomBy(factor) {
+    zoom = Math.min(3, Math.max(.45, zoom * factor));
     draw();
   }
   function keyboard(event) {
@@ -146,7 +156,13 @@ export function graph3d(canvas, onSelect) {
   resize.observe(canvas);
   return {
     setGraph(nodes, links) { scene = layout(nodes, links); draw(); },
-    focus(id, ids) { selected = id; highlighted = new Set(ids); draw(); },
+    focus(id, ids, links) {
+      selected = id;
+      highlighted = new Set(ids);
+      traced = new Set(links.map(link => relationKey(link.source, link.relation, link.target)));
+      draw();
+    },
+    zoomBy,
     reset() { yaw = -.3; pitch = .18; zoom = 1; draw(); },
     destroy() {
       resize.disconnect();

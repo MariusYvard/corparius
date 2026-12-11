@@ -336,22 +336,22 @@ header.top .wrap {
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand .name { font-weight: 700; font-size: 19px; letter-spacing: -0.015em; }
 .brand .dim { color: var(--muted); font-weight: 400; font-size: 17px; }
-.brand .dim { color: var(--muted); font-weight: 400; }
 .spacer { flex: 1; }
+.workspace-company { max-width: min(20rem, 42vw); min-width: 0; }
+.company-tag { padding: .35rem .65rem; border: 1px solid var(--border); border-radius: .45rem; color: var(--text); font-size: .88rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 nav.tabs { border-bottom: 1px solid var(--border); background: var(--surface); }
-nav.tabs .wrap { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-/* The first tab starts where the logo and every card start. Its own 14px of padding was
-   landing inside the 24px gutter, so the rail was 15px out from everything else. */
-nav.tabs [role="tab"]:first-child { margin-left: -14px; }
-nav.tabs .wrap::-webkit-scrollbar { display: none; }
+nav.tabs .nav-shell { display: flex; align-items: center; gap: .75rem; }
+.tab-strip { display: flex; flex: 1; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+.section-jump { flex: none; min-height: 2.5rem; display: inline-flex; gap: .45rem; align-items: center; }
+.jump-mobile { display: none; }
 [role="tab"] {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 0;
   background: none;
-  padding: 12px 14px;
+  padding: 11px 9px;
   color: var(--muted);
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -361,6 +361,21 @@ nav.tabs .wrap::-webkit-scrollbar { display: none; }
 }
 [role="tab"]:hover:not(:disabled) { color: var(--text); background: none; }
 [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--select); }
+[role="tab"]:focus-visible { outline-offset: -3px; }
+@media (max-width: 940px) {
+  nav.tabs .nav-shell { padding-block: .4rem; }
+  .tab-strip, .jump-desktop { display: none; }
+  .section-jump { width: 100%; justify-content: space-between; min-height: 2.75rem; text-align: left; }
+  .jump-mobile { display: inline-flex; gap: .55rem; align-items: center; }
+}
+@media (max-width: 620px) {
+  .wrap { padding-inline: 16px; }
+  header.top .wrap { gap: .5rem; min-height: auto; padding-block: .55rem; }
+  header.top .brand { min-width: 0; }
+  header.top .brand .dim, header.top .spacer { display: none; }
+  header.top .new-co { margin-inline-start: auto; min-height: 2.75rem; padding-inline: .5rem; }
+  header.top .workspace-company { max-width: 100%; }
+}
 
 /* One gap on both axes. The grids had `gap: 16-20px` horizontally and **nothing** between stacked
  * cards, so a tab's four sections shared a 2px border and read as a single slab. The panel owns the
@@ -369,6 +384,10 @@ main { padding: 24px 0 56px; }
 .page-head { margin: 0 0 20px; }
 .page-head h1 { font-size: 33px; font-weight: 650; letter-spacing: -0.026em; }
 .page-head .desc { font-size: 14.5px; margin-top: 5px; }
+.page-head h1, .card h2[tabindex="-1"] { scroll-margin-top: 1rem; }
+.demo-menu { width: fit-content; margin-top: .65rem; color: var(--muted); }
+.demo-menu summary { cursor: pointer; }
+.demo-menu .actions { margin-top: .45rem; }
 /* Between the page title and a card title: the level a page of five cards had no way to say. */
 .group-label {
   font-size: 11px;
@@ -387,6 +406,11 @@ main [role="tabpanel"] { display: grid; grid-template-columns: minmax(0, 1fr); g
    did not come across with the markup. It is the same lesson as the scoped `.chat { min-height: 0 }`
    that beat a global rule: specificity is not where you would like the answer to be decided. */
 main [role="tabpanel"][hidden] { display: none; }
+@media (max-width: 620px) {
+  main [role="tabpanel"] { gap: 16px; }
+  .page-head { margin-bottom: 15px; }
+  .page-head h1 { font-size: clamp(1.55rem, 7vw, 2rem); }
+}
 .bento, .grid { gap: 24px; }
 /* The rule is drawn inside the padding, not across it: the footer used to carry `border-top` on the
  * element that also owns the 24px gutter, so the line ran 24px past the cards on each side and
@@ -498,7 +522,7 @@ footer.foot .rule { border-top: 1px solid var(--border); padding: 16px 0 28px; }
   max-width: none;
   font-size: 13px;
 }
-.strip-item { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.strip-item { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; max-width: 100%; }
 /* The label recedes and the value carries the weight, which is the opposite of a form and the right way
  * round for a readout: an operator scanning this wants `interactive`, not the word "Mode". */
 .strip-key { color: var(--muted); font-size: 12px; }

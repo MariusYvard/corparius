@@ -1,13 +1,13 @@
 # Company knowledge graph
 
-Open **Knowledge** in the Corparius console. Drag the graph to rotate it, scroll to zoom, and select a node to inspect its relationships. A keyboard-operated node selector and relationship list provide the same navigation. Select a cited passage to locate its node in the graph.
+Open **Knowledge** in the Corparius console. The dialogue and the graph sit side by side on wide screens. On a small screen, use **Graph** and **Back to the question** to move between them. Drag the graph to rotate it and use the floating zoom buttons, or focus the canvas to use the arrow keys, the wheel and **+** or **−**. Select an inline citation to highlight its node and evidence path. Open **Sources** and expand **Read passage** for the excerpt and relationship path.
 
 When working from a source checkout, build the Svelte console with `npm ci --prefix web` and `npm run build --prefix web`, then run `python start.py` from the checkout.
 
 ## Try it with the example company
 
 1. Select the example company and open **Knowledge**.
-2. Select **Document** in the type filter and inspect the link from **support-triage** to **delivery-checklist**.
+2. Open **Find a node**, filter by **Document**, and select **support-triage**. Inspect its link to **delivery-checklist**.
 3. Ask **What is the escalation threshold?** with model generation disabled. The result includes the threshold and the checklist. The checklist has no query terms. Its evidence path shows the explicit link from the triage note.
 4. To add your own knowledge, place text documents in the company's documents folder. Add a link such as `[[delivery-checklist]]`. Use a relative path from the documents folder to disambiguate duplicate file names. Reload the graph after editing.
 
@@ -41,8 +41,8 @@ The **Talk to your data** panel keeps the latest ten turns for the active compan
 The voice tools are optional local programs. Install the [Pocket TTS CLI](https://github.com/kyutai-labs/pocket-tts) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the machine running Corparius. Put `pocket-tts` and `whisper-cli` on its PATH or set `CORP_POCKET_TTS_PATH` and `CORP_WHISPER_PATH` to the absolute paths of the executables. Set `CORP_WHISPER_MODEL` to the absolute path of a multilingual Whisper model file, such as `ggml-base-q5_1.bin`. Restart the console server after setting these variables. The supported Pocket TTS CLI accepts `generate --text -` and the French and English language presets. Its first use may download public model weights.
 
 1. Select **Dictate**, approve microphone access in the browser, speak for up to 15 seconds and stop. A compatible browser on localhost or HTTPS is required. Review the transcript in the question field before submitting it.
-2. Select **Prepare audio** to generate audio for the latest answer or source excerpt. Use the player that appears to listen. Pocket TTS uses the built-in Estelle voice for French and Alba for English.
-3. Open **Source passages** and select a citation to inspect the corresponding node in the graph.
+2. Select **Listen to the answer** to generate audio for the latest answer or source excerpt. Playback starts where the browser allows it. The player also provides manual playback. Pocket TTS uses the built-in Estelle voice for French and Alba for English.
+3. Select an inline citation or open **Sources** to inspect another cited node in the graph.
 
 The recording is sent to the Corparius server for local transcription. Whisper and Pocket TTS use temporary files that are removed after the request. The console keeps the conversation in memory. The company documents and rebuildable SQLite index persist independently. The voice tools run separately from the distributable Corparius binary.
 

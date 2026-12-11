@@ -51,7 +51,13 @@
   /* Each segment takes an equal share when the control is told to fill. Sized to their labels, four
      segments left 300px of empty track beside them and read as a control that failed to lay out. */
   .seg.fill { display: flex; width: 100%; }
-  .seg.fill button { flex: 1; }
+  .seg.fill button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: clamp(4px, 1.4vw, 13px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .seg button {
     border: 0;
     border-radius: 0;

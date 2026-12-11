@@ -73,6 +73,16 @@ CORP_UI_HOST et CORP_UI_PORT font la même chose depuis .env
 
 ## Onglets
 
+Le sélecteur **Ouvrir une section** donne accès aux neuf onglets. Utilisez `Ctrl+K` ou
+`⌘K` pour ouvrir la recherche, `Entrée` pour ouvrir un résultat et `Échap` pour revenir
+au contrôle précédent. Dans la barre d’onglets, les flèches déplacent le focus et
+`Entrée` active la section. Sur une fenêtre étroite, le sélecteur affiche le nom
+de l’onglet actif.
+
+Opérations, Fournisseurs, Réglages et Plugins proposent des liens vers les sections
+de leur page. Dans Documents, le filtre agit sur le nom et le chemin des fichiers
+de la société sélectionnée.
+
 **Processus** donne accès aux workflows versionnés, dont le dossier de
 démonstration. La validation affiche le destinataire et le message avant
 décision. Les étapes, les reçus et les empreintes sont consultables depuis

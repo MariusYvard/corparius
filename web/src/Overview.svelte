@@ -1,4 +1,5 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
   /**
    * The first tab rebuilt. What an operator looks at before anything else: what needs them, the
    * pulse, and the run.
@@ -276,20 +277,13 @@
   let busiest = $derived(Math.max(1, ...spend.map((row) => row.t ?? 0)));
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
+<PanelFeedback {t} {failure} loading={!(summary)} retry={!(summary) ? loadOnce : undefined} />
 
 {#if gated}
   <p class="banner warn">{t("ops.whyGated")} <code>{gated}</code></p>
 {/if}
 
-{#if !summary}
-  <p class="muted">{t("docs.reading")}</p>
-{:else}
+{#if summary}
   <!-- The thread leads the page until it retires itself, because on an empty install it *is* the page.
        Once the three are done, what needs a person takes over. -->
   {#if onboarding.length && !onboardingDone && !hidden}

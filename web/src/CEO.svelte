@@ -1,4 +1,5 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
   /**
    * The sixth tab: talking to the CEO, and the buttons that make its answers true.
    *
@@ -82,6 +83,7 @@
     const message = String(text ?? draft).trim();
     if (!message || sending) return;
     sending = true;
+    failure = null;
     said = "";
     proposal = null;
     // Shown immediately, so the operator sees their own question while the model is thinking. Replaced
@@ -101,6 +103,7 @@
       // Take the optimistic turn back out: it was never sent, and leaving it would show a question in
       // the transcript that the CEO never received.
       history = history.slice(0, -1);
+      if (!draft.trim()) draft = message;
     } finally {
       sending = false;
     }
@@ -136,13 +139,7 @@
   let mockOn = $derived(Boolean(summary?.llm_mock));
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
-{#if said}<p class="banner ok">{said}</p>{/if}
+<PanelFeedback {t} {failure} {said} loading={!summary} retry={!summary ? load : undefined} />
 
 <section class="card chat" class:talking={history.length > 0}>
   <!-- An identity header, because this tab is a conversation with somebody. It carried the shipped
@@ -179,14 +176,13 @@
         <div class="next">
           <p class="next-head">{t("next.title")}</p>
           <p class="muted small centred">{t("next.desc")}</p>
-          <ol class="next-list">
-            {#each summary.next_steps as step, i (step.key)}
+          <ul class="next-list">
+            {#each summary.next_steps as step (step.key)}
               <li>
                 <button
                   class="next-go"
                   onclick={() => goto(step)}
                 >
-                  <span class="next-rank">{i + 1}</span>
                   <span class="next-what">
                     {step.key.startsWith("ob.") ? t(step.key) : t("next." + step.key)}
                     {#if step.detail}<span class="muted small">· {step.detail}</span>{/if}
@@ -195,9 +191,9 @@
                 </button>
               </li>
             {/each}
-          </ol>
+          </ul>
         </div>
-      {:else}
+      {:else if summary}
         <p class="muted centred">{t("next.none")}</p>
       {/if}
 
@@ -211,7 +207,7 @@
       </div>
     </div>
   {:else}
-    <div class="chat-log">
+    <div class="chat-log" role="log" aria-live="polite">
       {#each history as turn, i (turn.ts ?? `optimistic-${i}`)}
         <article class="msg {turn.role === 'user' ? 'user' : 'ceo'}" class:failed={turn.unanswered}>
           <p class="text">{turn.text}</p>
@@ -255,7 +251,7 @@
       onkeydown={(e) => {
         // Enter sends, Shift+Enter makes a paragraph. A textarea whose only send is a button costs a
         // reach for the mouse on every question, and this is a conversation.
-        if (e.key === "Enter" && !e.shiftKey) {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           send();
         }
@@ -266,8 +262,7 @@
 </section>
 
 <style>
-  /* The next steps: a numbered list of destinations, not a paragraph of advice. The rank, the thing,
-     and an arrow — the arrow is what says "this moves you" rather than "this is true". */
+  /* The next steps are direct links to the controls that own each action. */
   .next { display: grid; gap: 4px; justify-items: center; width: 100%; max-width: 46rem; }
   .next-head { margin: 0; font-weight: 650; font-size: 15px; }
   .next-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; width: 100%; }
@@ -281,19 +276,6 @@
     border-radius: 9px;
   }
   .next-go:hover:not(:disabled) { border-color: var(--border-ui); background: var(--raised); }
-  .next-rank {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    display: grid;
-    place-content: center;
-    border-radius: 999px;
-    background: var(--sunken);
-    border: 1px solid var(--border);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-  }
   .next-what { flex: 1 1 auto; min-width: 0; }
   /* The arrow sits at the far end and only moves on hover, so a column of them is a column rather
      than five arrows at five different x. */

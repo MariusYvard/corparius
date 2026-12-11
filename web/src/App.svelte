@@ -15,7 +15,7 @@
    *     the one place this console reads one: it is the resource that exists to be readable before
    *     you can authenticate, and it has no v1 spelling yet.
    */
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import TabIcon from "./TabIcon.svelte";
   import CEO from "./CEO.svelte";
   import Documents from "./Documents.svelte";
@@ -35,6 +35,7 @@
   import Mark from "./Mark.svelte";
   import Segmented from "./Segmented.svelte";
   import Ticked from "./Ticked.svelte";
+  import WorkspaceJump from "./WorkspaceJump.svelte";
 
   // The starting language is resolved and its table awaited in `main.js`, before this mounts, so
   // the first paint is already in the right language.
@@ -53,6 +54,12 @@
   let token = $state(localStorage.getItem("corparius-token") || "");
   let tokenRequired = $state(false);
   let failure = $state(null);
+  let booting = $state(false);
+  let bootToken;
+  let bootSequence = 0;
+  let jump = $state.raw(null);
+  let tabRail = $state.raw(null);
+  let pageTitle = $state.raw(null);
   let practiceOpen = $state(new URLSearchParams(location.search).get("practice") === "1");
   let showcaseId = $state(new URLSearchParams(location.search).get("showcase") || "");
 
@@ -115,8 +122,12 @@
     { id: "settings", component: Settings },
     { id: "plugins", component: Plugins },
   ];
-  let tab = $state(localStorage.getItem("corparius-tab") || "overview");
+  const savedTab = localStorage.getItem("corparius-tab");
+  const initialTab = TABS.find(entry => entry.id === savedTab)?.id ?? TABS[0].id;
+  let tab = $state(initialTab);
   let shown = $derived(TABS.find((entry) => entry.id === tab) ?? TABS[0]);
+  let canNavigate = $derived(meta?.api_version === SPEAKS && company && !practiceOpen && !showcaseId &&
+    !(tokenRequired && !token) && !failure);
 
   /**
    * Which panels exist in the document. A panel is built the first time it is *wanted* and is never
@@ -147,16 +158,49 @@
    * is not the current tab is torn down while its state stays. The interval is what must stop; the
    * rendered view is what must not.
    */
-  let built = $state([tab]);
+  let built = $state([initialTab]);
 
   function want(id) {
     if (!built.includes(id)) built = [...built, id];
   }
 
   function pickTab(id) {
+    if (!TABS.some(entry => entry.id === id)) return;
     want(id);
     tab = id;
     localStorage.setItem("corparius-tab", id);
+  }
+
+  async function revealTab(id) {
+    pickTab(id);
+    await tick();
+    pageTitle?.focus();
+    pageTitle?.scrollIntoView({ block: "start" });
+  }
+
+  function navigateTabs(event, id) {
+    const index = TABS.findIndex(entry => entry.id === id);
+    const moves = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 };
+    if (!Object.hasOwn(moves, event.key)) return;
+    event.preventDefault();
+    const next = TABS[(moves[event.key] + TABS.length) % TABS.length];
+    tabRail?.querySelector(`#tab-${next.id}`)?.focus();
+  }
+
+  $effect(() => {
+    const item = tabRail?.querySelector(`#tab-${tab}`);
+    if (!item) return;
+    const bar = tabRail.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    if (box.left < bar.left) tabRail.scrollLeft += box.left - bar.left;
+    if (box.right > bar.right) tabRail.scrollLeft += box.right - bar.right;
+  });
+
+  function openSections(event) {
+    if (!canNavigate || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+    if (document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    jump?.open();
   }
 
   async function choose(next) {
@@ -178,20 +222,36 @@
   }
 
   async function boot() {
-    failure = null;
+    const credential = token;
+    if (booting && bootToken === credential) return;
+    const sequence = ++bootSequence;
+    bootToken = credential;
+    booting = true;
     try {
       const session = await get("/api/session", { revalidate: false });
+      if (sequence !== bootSequence) return;
       tokenRequired = Boolean(session.token_required);
-      meta = await get("/api/v1/meta");
-      const list = await get("/api/v1/companies", { token });
+      const currentMeta = await get("/api/v1/meta");
+      if (sequence !== bootSequence) return;
+      if (currentMeta.api_version !== SPEAKS || (tokenRequired && !credential)) {
+        meta = currentMeta;
+        failure = null;
+        return;
+      }
+      const list = await get("/api/v1/companies", { token: credential });
+      if (sequence !== bootSequence) return;
       companies = list.companies ?? [];
       // The theme, here rather than in the tab that edits it. It is stored on this corparius so it
       // follows the operator; reading it only when Settings mounts meant every other tab rendered
       // dark first and then changed under them.
-      loadTheme(token);
+      loadTheme(credential);
       if (!companies.includes(company)) pickCompany(companies[0] ?? "");
+      meta = currentMeta;
+      failure = null;
     } catch (e) {
-      failure = e instanceof Refused ? e : new Refused(0, { error: { message: String(e) } });
+      if (sequence === bootSequence) failure = e instanceof Refused ? e : new Refused(0, { error: { message: String(e) } });
+    } finally {
+      if (sequence === bootSequence) booting = false;
     }
   }
 
@@ -215,6 +275,7 @@
       madeName = "";
       madeLine = "";
       madeProduct = "";
+      await revealTab("overview");
     } catch (e) {
       // Kept in the dialog rather than thrown at the page: a refused name is something to correct
       // in the field it came from, and replacing the console with an error screen would lose it.
@@ -239,6 +300,7 @@
   });
 </script>
 
+<svelte:window onkeydown={openSections} />
 <div class="shell">
 <header class="top">
   <div class="wrap">
@@ -249,13 +311,17 @@
     </div>
     <span class="spacer"></span>
     {#if companies.length > 1}
-      <select
+      <select class="workspace-company"
         aria-label={t("header.company")}
         value={company}
         onchange={(e) => pickCompany(e.currentTarget.value)}
       >
         {#each companies as slug}<option value={slug}>{slug}</option>{/each}
       </select>
+    {:else if companies.length === 1}
+      <span class="workspace-company company-tag" title={company}>
+        <span class="sr-only">{t("header.company")}</span>{company}
+      </span>
     {/if}
     <!-- Outside the `length > 1` guard on purpose: an operator with exactly one company has no
          picker, and they are the one most likely to want a second.
@@ -323,7 +389,7 @@
   </form>
 </dialog>
 
-{#if meta && meta.api_version === SPEAKS && company && !practiceOpen && !showcaseId && !(tokenRequired && !token) && failure?.code !== "unauthenticated"}
+{#if canNavigate}
   <!-- `role="tablist"` on a `div`, not on the `<nav>` it started as: `nav` already carries an
        implicit `navigation` role and Svelte's a11y pass says so. Full pattern rather than half of
        it — `aria-controls` and a `tabpanel` — because tabs a screen reader cannot follow are
@@ -333,29 +399,40 @@
        tab strip inset in a narrow column reads as a widget on a page rather than as the navigation
        of an application. -->
   <nav class="tabs" aria-label={t("brand.console")}>
-    <div class="wrap" role="tablist" aria-label={t("brand.console")}>
-      {#each TABS as entry (entry.id)}
-        <button
+    <div class="wrap nav-shell">
+      <div class="tab-strip" bind:this={tabRail} role="tablist" aria-label={t("brand.console")}>
+        {#each TABS as entry (entry.id)}
+          <button
           role="tab"
           id={`tab-${entry.id}`}
           aria-controls={`panel-${entry.id}`}
           aria-selected={tab === entry.id}
+          tabindex={tab === entry.id ? 0 : -1}
           onclick={() => pickTab(entry.id)}
+          onkeydown={(event) => navigateTabs(event, entry.id)}
           onpointerenter={() => want(entry.id)}
           onfocus={() => want(entry.id)}
         >
           <TabIcon id={entry.id} />{t("nav." + entry.id)}
-        </button>
-      {/each}
+          </button>
+        {/each}
+      </div>
+      <button class="section-jump quiet" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"
+        aria-label={`${t("shell.navigate")} · ${t("nav." + shown.id)}`} onclick={() => jump?.open()}>
+        <span class="jump-desktop">{t("shell.navigate")}</span>
+        <span class="jump-mobile"><TabIcon id={shown.id} />{t("nav." + shown.id)}</span>
+        <span aria-hidden="true">⌄</span>
+      </button>
     </div>
   </nav>
+  <WorkspaceJump entries={TABS} current={tab} {t} onPick={revealTab} bind:this={jump} />
 {/if}
 
 <main class="wrap">
   {#if failure?.code === "unauthenticated" || (tokenRequired && !token)}
     <!-- The one form this console has. `unauthenticated` is a code, not a sentence, which is why
          this branch can exist at all: the old page matched on prose. -->
-    <section class="card gate">
+    <section class="card gate" aria-busy={booting}>
       <h2>{t("token.needed")}</h2>
       <form
         onsubmit={(e) => {
@@ -363,8 +440,8 @@
           saveToken(e.currentTarget.elements.token.value);
         }}
       >
-        <input name="token" type="password" placeholder={t("token.placeholder")} />
-        <button class="primary" type="submit">{t("token.save")}</button>
+        <input name="token" type="password" required aria-label={t("token.placeholder")} placeholder={t("token.placeholder")} />
+        <button class="primary" type="submit" disabled={booting}>{t("token.save")}</button>
       </form>
     </section>
   {:else if failure}
@@ -373,32 +450,37 @@
          an operator will ever see. It says what happened, what it probably is, and keeps trying — a
          restarting server comes back on its own, and having to press reload to find that out is the
          console making its problem the operator's. -->
-    <section class="down">
+    <section class="down" aria-busy={booting}>
       <Mark size={44} />
       <h1>{t("conn.title")}</h1>
       <p class="desc"><Ticked text={t("conn.hint")} /></p>
-      <p class="reason mono">{failure.message}</p>
+      <p class="reason mono" role="alert">{failure.message}</p>
       <div class="actions">
-        <button class="primary" onclick={boot}>{t("conn.retry")}</button>
-        <span class="muted small">{t("conn.retrying")}</span>
+        <button class="primary" onclick={boot} disabled={booting}>{t("conn.retry")}</button>
+        {#if !failure.code}<span class="muted small">{t("conn.retrying")}</span>{/if}
       </div>
     </section>
   {:else if meta && meta.api_version !== SPEAKS}
     <!-- Refusing once, by version, rather than failing one request at a time. This is the whole
          reason `meta` carries three of them. -->
-    <p class="banner danger">
-      This console speaks v{SPEAKS} and this corparius answers v{meta.api_version}.
+    <p class="banner danger" role="alert">
+      {t("shell.version").replace("{expected}", String(SPEAKS)).replace("{actual}", String(meta.api_version))}
     </p>
   {:else if !meta}
-    <p class="muted">{t("docs.reading")}</p>
+    <p class="muted" role="status">{t("shell.loading")}</p>
   {:else if showcaseId}
     <Showcase {token} {t} {lang} runId={showcaseId} onRun={showShowcase} close={() => showShowcase("")} />
   {:else if practiceOpen}
     <Practice {token} {t} close={() => showPractice(false)} />
   {:else if !company}
-    <p class="muted">{t("wiz.title")}</p>
-    <button class="primary" onclick={() => showPractice(true)}>{t("practice.open")}</button>
-    <button onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
+    <section class="card gate">
+      <h1>{t("wiz.title")}</h1>
+      <div class="actions">
+        <button class="primary" onclick={() => (making = true)}>{t("company.new")}</button>
+        <button type="button" onclick={() => showPractice(true)}>{t("practice.open")}</button>
+        <button type="button" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
+      </div>
+    </section>
   {:else}
     <!-- The heading is `shown`, the panels are `built`. Only one is ever visible; the others keep
          their scroll position, their open rows and their filter text, which is the second half of
@@ -408,12 +490,16 @@
          underline. The subtitle is a key per tab rather than a reused sentence: seven tabs that all
          describe themselves the same way describe none of themselves. -->
     <header class="page-head">
-      <h1>{t("nav." + shown.id)}</h1>
+      <h1 tabindex="-1" bind:this={pageTitle}>{t("nav." + shown.id)}</h1>
       <p class="desc">{t("sub." + shown.id)}</p>
       {#if shown.id === "overview"}
-        <button class="quiet" onclick={() => showPractice(true)}>{t("practice.open")}</button>
-        <button class="quiet" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
-        <button class="quiet" onclick={() => pickTab("workflows")}>{t("nav.workflows")}</button>
+        <details class="demo-menu">
+          <summary>{t("shell.demos")}</summary>
+          <div class="actions">
+            <button type="button" class="quiet" onclick={() => showPractice(true)}>{t("practice.open")}</button>
+            <button type="button" class="quiet" onclick={() => showShowcase("1")}>{t("showcase.open")}</button>
+          </div>
+        </details>
       {/if}
     </header>
     {#each TABS as entry (entry.id)}
@@ -439,7 +525,7 @@
               {company}
               {token}
               active={entry.id === tab}
-              onTab={pickTab}
+              onTab={revealTab}
             />
           {/key}
         </div>

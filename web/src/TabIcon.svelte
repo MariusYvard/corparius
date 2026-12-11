@@ -21,6 +21,13 @@
   {#if id === "overview"}
     <!-- A trace: the pulse of a working day. -->
     <path d="M3 13h4l3-7 4 13 3-6h4" />
+  {:else if id === "workflows"}
+    <path d="M5 8h5v8h9M4 5h4v6H4zM16 13h4v6h-4z" />
+  {:else if id === "knowledge"}
+    <path d="m7 7 9 2M8 9l2 7m3 1 4-6" />
+    <circle cx="6" cy="6" r="2.5" />
+    <circle cx="18" cy="9" r="2.5" />
+    <circle cx="11" cy="18" r="2.5" />
   {:else if id === "operations"}
     <!-- Three columns of a board, descending — proposed, approved, running. -->
     <path d="M4 5h4v15H4zM10 5h4v10h-4zM16 5h4v6h-4z" />

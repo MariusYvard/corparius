@@ -1,4 +1,6 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
+  import PageSections from "./PageSections.svelte";
   /**
    * The fourth tab: which model answers, and what it costs to find out.
    *
@@ -310,17 +312,16 @@
   let cloudOff = $derived(providers && !providers.cloud_enabled);
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
-{#if said}<p class="banner ok">{said}</p>{/if}
+<PanelFeedback {t} {failure} loading={!(providers)} retry={!(providers) ? load : undefined} {said} />
 
-{#if !providers}
-  <p class="muted">{t("docs.reading")}</p>
-{:else}
+{#if providers}
+  <PageSections label={t("shell.sections")} items={[
+    ["provider-claude", t("cc.title")],
+    ["provider-runtime", t("prov.runtime")],
+    ["provider-routing", t("prov.tiers")],
+    ["provider-catalogue", t("prov.free")],
+    ["provider-local", t("oll.title")],
+  ]} />
   <!-- The two gates that make a saved key do nothing, said before the key fields rather than after:
        an operator who pastes a key into a console in mock mode has done everything right and nothing
        will happen. -->
@@ -329,7 +330,7 @@
 
   <div class="grid half">
   <section class="card">
-    <h2>{t("cc.title")}</h2>
+    <h2 id="provider-claude" tabindex="-1">{t("cc.title")}</h2>
     <p class="desc">{t("cc.desc")}</p>
     {#if claude}
       <p>
@@ -364,7 +365,7 @@
   </section>
 
   <section class="card">
-    <h2>{t("prov.runtime")}</h2>
+    <h2 id="provider-runtime" tabindex="-1">{t("prov.runtime")}</h2>
     <p class="desc">{t("prov.note")}</p>
     <div class="row toggle">
       <span><strong>{t("prov.mock")}</strong> <span class="muted">· {t("prov.mockHint")}</span></span>
@@ -399,7 +400,7 @@
 
 
   <section class="card">
-    <h2>{t("prov.tiers")}</h2>
+    <h2 id="provider-routing" tabindex="-1">{t("prov.tiers")}</h2>
     <p class="desc">{t("prov.format")}</p>
     <p class="muted small">{t("prov.routingNote")}</p>
 
@@ -561,7 +562,7 @@
   <section class="card">
     <div class="card-head">
       <div>
-        <h2>{t("prov.free")}</h2>
+        <h2 id="provider-catalogue" tabindex="-1">{t("prov.free")}</h2>
         <p class="desc">{t("prov.freeNote")}</p>
       </div>
 
@@ -665,7 +666,7 @@
     </details>
   </section>
   <section class="card">
-    <h2>{t("oll.title")}</h2>
+    <h2 id="provider-local" tabindex="-1">{t("oll.title")}</h2>
     <p class="desc">{t("oll.desc")}</p>
     {#if !ollama}
       <!-- Said rather than left blank: this probe takes ~2.3s looking for a daemon that is usually

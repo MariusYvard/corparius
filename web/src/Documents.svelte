@@ -1,4 +1,5 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
   /**
    * The third tab: what the company has on file, and what of it an agent actually reads.
    *
@@ -44,6 +45,11 @@
   let openDoc = $state("");
   let over = $state(false);
   let copied = $state(false);
+  let filter = $state("");
+  const normalize = value => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  let shownDocuments = $derived((inventory?.documents ?? []).filter(doc =>
+    normalize(doc.path).includes(normalize(filter.trim()))
+  ));
 
   const q = () => `company=${encodeURIComponent(company)}`;
 
@@ -163,12 +169,7 @@
   let megabytes = $derived(Math.round((inventory?.max_upload ?? 0) / (1 << 20)));
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
+<PanelFeedback {t} {failure} retry={!inventory ? load : undefined} />
 
 <section class="card">
   <h2>{t("docs.dropTitle")}</h2>
@@ -211,11 +212,11 @@
         {fill(t("docs.accepts"), { list: inventory.accepts.join(" "), mb: megabytes })}
       </p>
     {/if}
-    {#if sending}<p class="muted small">{fill(t("docs.sending"), { name: sending })}</p>{/if}
+    {#if sending}<p class="muted small" role="status">{fill(t("docs.sending"), { name: sending })}</p>{/if}
   </div>
 
   {#each outcomes as done, i (i)}
-    <p class="outcome" class:bad={done.stored === false || done.removed === false}>
+    <p class="outcome" class:bad={done.stored === false || done.removed === false} role="status">
       {outcomeLine(done)}
     </p>
   {/each}
@@ -231,7 +232,7 @@
   </div>
 
   {#if !inventory}
-    <p class="muted">{t("docs.reading")}</p>
+    <PanelFeedback {t} loading={!failure} />
   {:else}
     <!-- Three readouts and a meter. It was one sentence carrying four numbers — "0 on file · 0 reach
          the agents · 0 of 6000 characters used" — which is a debug line, not a report. The full
@@ -273,8 +274,12 @@
       </div>
     </div>
 
+    {#if inventory.documents.length > 1 || filter}
+      <input class="document-filter" type="search" bind:value={filter} aria-label={t("shell.documentFilter")}
+        placeholder={t("shell.documentFilter")} />
+    {/if}
     <div class="rows">
-    {#each inventory.documents as doc (doc.path)}
+    {#each shownDocuments as doc (doc.path)}
       <article class="row" class:reaches={doc.reaches}>
         <div>
           <strong>{doc.path}</strong>
@@ -332,7 +337,10 @@
         <span>{t("docs.folder")}:</span>
         <code class="path" title={inventory.folder}>{inventory.folder}</code>
       </p>
-    {:else if inventory.total > inventory.documents.length}
+    {:else if !shownDocuments.length}
+      <p class="muted" role="status">{t("shell.documentNoMatch")}</p>
+    {/if}
+    {#if inventory.total > inventory.documents.length}
       <p class="muted small">
         {fill(t("docs.more"), { n: inventory.total - inventory.documents.length })}
       </p>
@@ -363,6 +371,7 @@
 {/await}
 
 <style>
+  .document-filter { width: min(100%, 26rem); min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--border-ui); border-radius: .55rem; background: var(--well); color: var(--text); appearance: none; }
   /* The outline. Indented by heading level, with each section's size at the end — an operator judging
      whether a file is worth keeping wants "how big is the pricing part", not "how big is the file".
      A list rather than chips: these are ordered, and the order is the document. */

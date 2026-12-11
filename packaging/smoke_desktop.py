@@ -64,7 +64,10 @@ def _knowledge(window) -> None:
     panel = "#panel-knowledge"
     _wait_for(window, f"!!document.querySelector('{tab}')")
     window.evaluate_js(f"document.querySelector('{tab}').click()")
-    _wait_for(window, f"!!document.querySelector('{panel} option[value=\"doc:triage.md\"]')")
+    _wait_for(
+        window,
+        f"document.querySelector('{panel} .map-stage')?.getAttribute('aria-busy') === 'false'",
+    )
     canvas = f"document.querySelector('{panel} canvas')"
     _wait_for(
         window,
@@ -109,12 +112,31 @@ def _knowledge(window) -> None:
         f"document.querySelector('{panel} ol.turns > li:last-child .evidence')"
         "?.textContent.includes('Notify the duty lead')",
     )
+    window.evaluate_js(
+        f"document.querySelector('{panel} ol.turns > li:last-child .sources').open = true"
+    )
     assert window.evaluate_js(
         f"[...document.querySelectorAll('{panel} ol.turns > li:last-child button')].some("
         "button => { if (!button.textContent.includes('Handoff')) return false;"
         "button.click(); return true; })"
     ), "Could not select the related knowledge source"
     _wait_for(window, f"document.querySelector('{panel} .inspect h3')?.textContent === 'handoff'")
+    window.evaluate_js(f"document.querySelector('{panel} .nodes-button').click()")
+    field = f"document.querySelector('{panel} dialog[open] input[type=search]')"
+    _wait_for(window, f"{field} === document.activeElement")
+    window.evaluate_js(
+        "(() => {"
+        f"const field = {field};"
+        f"const type = document.querySelector('{panel} dialog[open] select');"
+        "type.value = 'document'; type.dispatchEvent(new Event('change', {bubbles: true}));"
+        "field.value = 'triage'; field.dispatchEvent(new Event('input', {bubbles: true}));"
+        "})()"
+    )
+    _wait_for(window, f"document.querySelectorAll('{panel} dialog[open] .results li').length === 1")
+    window.evaluate_js(
+        f"{field}.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}))"
+    )
+    _wait_for(window, f"document.querySelector('{panel} .inspect h3')?.textContent === 'triage'")
 
 
 def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | None = None) -> None:
@@ -127,6 +149,14 @@ def smoke(directory: Path, expected_renderer: str, launch: Callable[[], int] | N
         CORP_PLUGINS_ENABLED="false",
         CORP_UPDATE_CHECK="false",
     )
+    if expected_renderer == "edgechromium":
+        # The test window is hidden. Keep its rendering and timers active during the smoke test.
+        webview_args = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
+        background_flags = (
+            "--disable-backgrounding-occluded-windows "
+            "--disable-renderer-backgrounding --disable-background-timer-throttling"
+        )
+        os.environ[webview_args] = f"{os.environ.get(webview_args, '')} {background_flags}".strip()
     import webview
 
     from corparius.api.server import port_in_use

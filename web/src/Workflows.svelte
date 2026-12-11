@@ -1,5 +1,7 @@
 <script>
   import { get, post } from "./api.js";
+  import { translator } from "./i18n.js";
+  import PanelFeedback from "./PanelFeedback.svelte";
 
   let { company, token, lang, active } = $props();
   const endpoint = "/api/v1/workflows";
@@ -18,7 +20,7 @@
       "portfolio-case": "Portfolio case", "triage-case": "Triage the case",
       "draft-action": "Draft the action", "deliver-action": "Send the simulated message",
       replay: "Replay the form event", replayed: "Duplicate accepted · same run",
-      start: "Start a workflow", recent: "Recent runs", empty: "No runs for this company yet.",
+      start: "Start a workflow", recent: "Recent runs", empty: "No runs for this company yet.", noPlans: "No workflows available.",
       destination: "Destination", message: "Message", actionData: "Action details",
     },
     fr: {
@@ -32,11 +34,12 @@
       "draft-action": "Préparer l’action", "deliver-action": "Envoyer le message simulé",
       replay: "Rejouer l’événement du formulaire", replayed: "Doublon reçu · même exécution",
       start: "Lancer un processus", recent: "Exécutions récentes",
-      empty: "Aucune exécution pour cette entreprise.",
+      empty: "Aucune exécution pour cette société.", noPlans: "Aucun processus disponible.",
       destination: "Destinataire", message: "Message", actionData: "Détail de l’action",
     },
   };
   let copy = $derived(labels[lang] || labels.en);
+  let t = $derived(translator(lang));
   let entries = $state([]);
   let definitions = $state([]);
   let selected = $state("");
@@ -62,6 +65,11 @@
     } catch (error) {
       if (scope === company && credential === token) failure = error.message;
     }
+  }
+
+  async function reload() {
+    failure = "";
+    await load(company, token);
   }
 
   $effect(() => {
@@ -124,25 +132,31 @@
   }
 </script>
 
+<PanelFeedback {t} {failure} loading={!loaded} retry={!loaded ? reload : undefined} />
+
+{#if loaded}
 <section class="card workflows" aria-label={copy.title} aria-busy={busy}>
   <h2>{copy.start}</h2>
   <div class="workflow-actions">
     {#each definitions as plan (`${plan.name}:${plan.version}`)}
-      <button disabled={busy} onclick={() => submit("start", plan)}>{copy[plan.name]} · v{plan.version}</button>
+      <button type="button" disabled={busy} onclick={() => submit("start", plan)}>
+        <strong>{copy[plan.name] || plan.name}</strong><span>v{plan.version}</span>
+      </button>
+    {:else}
+      <p class="muted">{copy.noPlans}</p>
     {/each}
   </div>
 </section>
 
 <section class="card workflows" aria-label={copy.recent} aria-busy={busy}>
   <h2>{copy.recent}</h2>
-  {#if failure}<p class="banner danger" role="alert">{failure}</p>{/if}
   {#if entries.length}
     <select aria-label={copy.recent} bind:value={selected} disabled={busy} onchange={() => { replayed = false; }}>
       {#each entries as entry (entry.id)}
         <option value={entry.id}>{copy[entry.plan.name] || entry.plan.name} · {copy[entry.state]} · {entry.id}</option>
       {/each}
     </select>
-  {:else if loaded}
+  {:else}
     <p>{copy.empty}</p>
   {/if}
   {#if run}
@@ -188,12 +202,14 @@
     </details>
   {/if}
 </section>
+{/if}
 
 <style>
-  .workflows { margin-block: 1rem; }
   button, select { margin: .25rem .4rem .25rem 0; }
   select { max-width: 100%; }
-  .workflow-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .workflow-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .5rem; }
+  .workflow-actions button { min-width: 0; margin: 0; min-height: 3rem; padding: .5rem .65rem; display: flex; gap: .5rem; align-items: baseline; justify-content: space-between; text-align: left; }
+  .workflow-actions span { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
   .intent { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; }
   .intent dt { font-weight: 600; }
   .intent dd { margin: 0; overflow-wrap: anywhere; }

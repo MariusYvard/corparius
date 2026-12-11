@@ -1,4 +1,6 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
+  import PageSections from "./PageSections.svelte";
   /**
    * The fifth tab: everything corparius reads, plus backup and the console's own look.
    *
@@ -261,17 +263,14 @@
   );
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
-{#if said}<p class="banner ok">{said}</p>{/if}
+<PanelFeedback {t} {failure} loading={!(registry)} retry={!(registry) ? load : undefined} {said} />
 
-{#if !registry}
-  <p class="muted">{t("docs.reading")}</p>
-{:else}
+{#if registry}
+  <PageSections label={t("shell.sections")} items={[
+    ["config-general", t("cfg.title")],
+    ["config-backup", t("bk.title")],
+    ["config-display", t("settings.title")],
+  ]} />
   <!-- Full width, three columns of fields. It was a 1.45/1 split, which put an 80-field form in two
        300px columns and left 460px of empty background running beside it for 4 600px — so the page was
        both cramped and mostly empty. Backup and the console's own preferences follow the form as
@@ -279,7 +278,7 @@
        rail somebody scrolls away from and cannot find again. -->
   <section class="card">
     <div>
-      <h2>{t("cfg.title")}</h2>
+      <h2 id="config-general" tabindex="-1">{t("cfg.title")}</h2>
       <p class="desc">{t("cfg.desc")}</p>
     </div>
     <!-- Its own row. Beside the description it was a flex sibling that never shrinks, so the French
@@ -487,7 +486,7 @@
 
   <div class="grid half">
   <section class="card">
-    <h2>{t("bk.title")}</h2>
+    <h2 id="config-backup" tabindex="-1">{t("bk.title")}</h2>
     <p class="desc">{t("bk.desc")}</p>
     <!-- Not boilerplate: no key leaves in plaintext, and the archive still holds the operator's
          companies and their journal. A button that offered this silently would be handing over a
@@ -507,7 +506,7 @@
   </section>
 
   <section class="card">
-    <h2>{t("settings.title")}</h2>
+    <h2 id="config-display" tabindex="-1">{t("settings.title")}</h2>
     <p class="desc">{t("settings.desc")}</p>
     <div class="field">
       <span>{t("settings.theme")}</span>
@@ -589,7 +588,7 @@
   .fields {
     display: grid;
     gap: 18px 28px;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     align-items: start;
   }
   .field { display: grid; gap: 5px; align-content: start; font-size: 13.5px; min-width: 0; }
@@ -628,7 +627,8 @@
   /* A field the environment owns is shown, not hidden: an operator looking for it needs to find it
      and read why it is not theirs to change here. */
   .field.locked { opacity: 0.72; }
-  .toggle { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .toggle { display: flex; gap: 8px; align-items: center; }
+  .toggle > span { min-width: 0; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   /* The selected option wins on contrast. It was a faint tint with muted text beside an
      unselected option in full-contrast white, so the unselected one read as active. */

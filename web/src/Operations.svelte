@@ -1,4 +1,6 @@
 <script>
+  import PanelFeedback from "./PanelFeedback.svelte";
+  import PageSections from "./PageSections.svelte";
   /**
    * The second tab: the board, the standing rules, what the company learned, and the audit trail.
    *
@@ -302,17 +304,16 @@
   let proposalsMine = $derived(Boolean(summary?.proposals_need_you));
 </script>
 
-{#if failure}
-  <p class="banner danger">
-    {failure.message}
-    {#if failure.code}<code>{failure.code}</code>{/if}
-  </p>
-{/if}
-{#if said}<p class="banner ok">{said}</p>{/if}
+<PanelFeedback {t} {failure} loading={!(summary && board)} retry={!(summary && board) ? refresh : undefined} {said} />
 
-{#if !summary || !board}
-  <p class="muted">{t("docs.reading")}</p>
-{:else}
+{#if summary && board}
+  <PageSections label={t("shell.sections")} items={[
+    ...(gateOn ? [["ops-approvals", t("ops.waiting")]] : []),
+    ...(!boardEmpty ? [["ops-board", t("ops.backlog")]] : []),
+    ...(draftsOn ? [["ops-drafts", t("dft.title")]] : []),
+    ...(memoryOn || memory?.memory_enabled === false ? [["ops-memory", t("mem.title")]] : []),
+    ["ops-journal", t("ops.log")],
+  ]} />
   <!-- 0. Everything that is quiet, on one line. See `strip` above for why this is not five cards. -->
   <p class="strip">
     <span class="strip-item">
@@ -339,7 +340,7 @@
        `subject` is the treatment that says which card a page is for. -->
   {#if gateOn}
   <section class="card prose subject" class:attention={summary.approvals.length > 0}>
-    <h2>{t("ops.waiting")}</h2>
+    <h2 id="ops-approvals" tabindex="-1">{t("ops.waiting")}</h2>
     <p class="desc">{t("ops.waitingDesc")}</p>
     <!-- The mode and the threshold used to be repeated here. They are on the strip above now, where
          they are read whether or not anything is held — which is when an operator wants them. -->
@@ -378,7 +379,7 @@
   {#if !boardEmpty}
   <section class="card board">
     <div>
-      <h2>{t("ops.backlog")}</h2>
+      <h2 id="ops-board" tabindex="-1">{t("ops.backlog")}</h2>
       <p class="desc">{t("ops.backlogDesc")}</p>
     </div>
     {#if boardEmpty}
@@ -483,7 +484,7 @@
   <div class="grid half">
   {#if draftsOn}
   <section class="card prose">
-    <h2>{t("dft.title")}</h2>
+    <h2 id="ops-drafts" tabindex="-1">{t("dft.title")}</h2>
     <p class="desc">{t("dft.desc")}</p>
     {#if drafts}
       <p class="muted small">{fill(t("dft.queued"), { n: drafts.queued, cap: drafts.cap })}</p>
@@ -522,7 +523,7 @@
   <!-- What the company learned, and the operator's veto over it. -->
   {#if memoryOn || memory?.memory_enabled === false}
   <section class="card prose">
-    <h2>{t("mem.title")}</h2>
+    <h2 id="ops-memory" tabindex="-1">{t("mem.title")}</h2>
     <p class="desc">{t("mem.desc")}</p>
     {#if memory && !memory.memory_enabled}
       <p class="muted">{t("mem.off")}</p>
@@ -639,7 +640,7 @@
        everything above it is either a one-line strip or a card that has something in it, so the log
        is what a reader lands on. `subject` is the treatment that says so. -->
   <section class="card subject">
-    <h2>{t("ops.log")}</h2>
+    <h2 id="ops-journal" tabindex="-1">{t("ops.log")}</h2>
     <p class="desc">{t("ops.logDesc")}</p>
     <div class="scroll">
       <table>

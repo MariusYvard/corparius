@@ -6,29 +6,33 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2456D3?style=flat-square&labelColor=0A1D48" alt="MIT"></a>
 </p>
 
-Corparius is a self-hosted desktop app and runtime for **scheduled agents and
-versioned business workflows**. In [v0.6.3](https://github.com/MariusYvard/corparius/releases/tag/v0.6.3),
-the portfolio demo runs locally with synthetic data. You can replay a form
-event, trace the handoff between two agents, and approve the exact message and
-destination before the simulated send.
+Corparius is a self-hosted runtime for **scheduled agents and versioned
+workflows**, with a desktop console, CLI, HTTP API, Python SDK and optional MCP
+server. The portfolio demo follows a parcel complaint from form submission to
+an approved reply. Replay the form, interrupt the worker after the simulated
+recipient commits, then inspect the receipt recovered from disk.
 
+[Replay the demo](#replay-the-portfolio-demo) ·
 [Download v0.6.3](#download-v063) ·
-[Replay the portfolio demo](#replay-the-portfolio-demo) ·
-[Engineering walkthrough](#engineering-walkthrough) ·
-[Quick start](#quick-start) ·
-[How it works](#how-it-works) ·
-[The roster](#the-roster) ·
-[Console](#the-console) ·
-[Routing](#routing) ·
-[Guards](#the-guards) ·
-[Teaching a company](#teaching-a-company) ·
-[Settings](#where-settings-live) ·
-[Structure](#structure) ·
-[Compliance](#compliance-france--eu) ·
-[Docs](#documentation) ·
-[Support](#support) ·
-[Contributing](#contributing) ·
-[License](#license)
+[Inspect the architecture](#engineering-walkthrough) ·
+[Quick start](#quick-start) · [Docs](#documentation)
+
+![Desktop approval screen with markers for the pinned run, agent handoff and action awaiting approval](docs/screenshots/portfolio-review-notes.png)
+
+1. **Run identity.** Replay uses the same durable execution.
+2. **Handoff.** Intake qualifies the case and customer care drafts the reply.
+3. **Approval.** The operator sees the exact destination and message before authorizing the simulated send.
+
+<details>
+<summary>Product and repository reference</summary>
+
+[Runtime](#how-it-works) · [Agent roster](#the-roster) · [Console](#the-console) ·
+[Model routing](#routing) · [Guards](#the-guards) · [Company knowledge](#teaching-a-company) ·
+[Settings](#where-settings-live) · [Repository layout](#structure) ·
+[Compliance](#compliance-france--eu) · [Support](#support) ·
+[Contributing](#contributing) · [License](#license)
+
+</details>
 
 ## Download v0.6.3
 
@@ -47,15 +51,17 @@ first-launch prompts and data locations in the [installation guide](docs/install
 
 ## Replay the portfolio demo
 
-![Corparius v0.6.3 desktop GUI awaiting review of a simulated parcel reply, with the destination and message visible](docs/screenshots/portfolio-review.png)
-
 1. Launch the desktop app and select the bundled **CVBoost** company (`example`).
 2. Open **Workflows → Portfolio case**. In French, select **Processus → Dossier de démonstration**.
 3. Click **Replay the form event**. The message **Duplicate accepted · same run** confirms the run ID was reused.
 4. Click **Run next step** twice. The intake agent qualifies the case, then the customer-care agent drafts the message. Review the destination `customer@example.invalid` and the message before clicking **Approve**.
 5. Click **Run next step** to finish the simulated send. Replay the event again to retrieve the completed run, or open **Inputs and fingerprints** to inspect the event, the handoff and the delivery receipt.
 
-![Corparius desktop GUI showing a completed portfolio run, a simulated delivery and confirmation that replay preserved the run](docs/screenshots/portfolio-receipt.png)
+![Completed portfolio run with markers for its run ID, duplicate receipt and simulated delivery](docs/screenshots/portfolio-receipt-notes.png)
+
+1. **Completed run.** The execution keeps the ID shown at approval.
+2. **Duplicate acknowledgement.** The form replay returns the same run.
+3. **Audit trail.** The sequence records the handoff, the operator decision and the simulated delivery.
 
 ### Reproduce a crash and recover the same receipt
 
@@ -112,7 +118,29 @@ for encrypted provider credentials is supplied at startup.
 | HTTP boundary and project-scoped roles | [Routes](corparius/api/routes.py) · [Authorization](corparius/api/server.py) |
 | Plan contract, approval and checkpoint | [Workflow types](corparius/kernel/workflow.py) · [Workflow runner](corparius/app/workflows.py) |
 | Transaction boundary and retry | [Job store](corparius/store/jobs.py) · [Simulated recipient](corparius/app/simulated_recipient.py) |
+| Citation selection, graph traversal and invalidation | [Knowledge design](docs/knowledge.md) · [Graph API tests](tests/test_knowledge.py) |
+| Provider credential storage and trust boundaries | [Credential protection](docs/securite.md) · [Storage topology](docs/persistance.md) |
+| Native rendering, keyboard interaction and offline packaging | [Desktop scenario](packaging/smoke_desktop.py) · [CI matrix](.github/workflows/ci.yml) |
 | Dependency direction enforced in CI | [Code architecture](docs/architecture-code.md) · [Layer tests](tests/test_layers.py) |
+
+### Follow an answer back to its source
+
+The current `main` console indexes company documents and operational records in
+SQLite. It finds lexical matches with BM25 and follows a bounded set of typed
+links. A citation in the dialogue selects the source node in the 3D view.
+The snapshot is scoped to the selected company and rebuilt when its input
+fingerprint changes.
+
+![French desktop console showing an escalation answer, the selected incident node and its relationship to the related instruction](docs/screenshots/knowledge-source-notes.png)
+
+1. **Evidence.** The synthetic incident document states the escalation rule. The answer displays its citation.
+2. **Selection.** The citation highlights the `incident` node in the graph.
+3. **Provenance.** The inspector exposes the document’s explicit link to `consigne`.
+
+The source build also supports optional local dictation with whisper.cpp and
+speech synthesis with Pocket TTS. The links above download v0.6.3; build the
+console from `main` to reproduce this screen. [Reproduce the graph and voice
+setup](docs/knowledge.md) · [Build the desktop console](docs/console.md#application-de-bureau)
 
 ### Recover a workflow after a crash
 

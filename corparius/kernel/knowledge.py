@@ -107,7 +107,12 @@ def _paths(links: list[Link], seeds: list[str], hops: int) -> dict[str, list[Lin
 
 
 def retrieve(
-    graph: Graph, question: str, hops: int = 2, *, previous_question: str = ""
+    graph: Graph,
+    question: str,
+    hops: int = 2,
+    *,
+    previous_question: str = "",
+    direct_passages: int = 0,
 ) -> list[Evidence]:
     """Retrieve anchors, then cited relationship paths and related text within a fixed budget."""
     query = set(terms(question))
@@ -121,6 +126,8 @@ def retrieve(
     for item in ranked:
         by_node.setdefault(item["node"], item)
     anchors = list(by_node.values())[:3]
+    anchor_ids = {item["id"] for item in anchors}
+    direct = [item for item in ranked if item["id"] not in anchor_ids][:direct_passages]
     paths = _paths(graph["links"], [item["node"] for item in anchors], hops)
     by_id = {item["id"]: item for item in passages}
     for item in passages:
@@ -136,6 +143,7 @@ def retrieve(
     used = set()
     for item, path in [
         *((item, []) for item in anchors),
+        *((item, []) for item in direct),
         *related,
         *((item, []) for item in ranked),
     ]:

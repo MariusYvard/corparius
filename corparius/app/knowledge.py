@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from collections import defaultdict
 from pathlib import PurePosixPath
@@ -21,6 +22,7 @@ INDEX_VERSION = 1
 DOCUMENT_LIMIT = 48
 DOCUMENT_CHARS = 24000
 _WIKILINK = re.compile(r"\[\[([^\[\]#|]+)(?:[#|][^\[\]]*)?\]\]")
+_MARKDOWN_LINK = re.compile(r"\]\(([^\s():#]+\.md)(?:#[^\s)]*)?\)", re.IGNORECASE)
 _SCHEMA = {
     "answer": {"type": "str", "required": True, "max_len": 1800},
     "citations": {"type": "list", "required": True},
@@ -79,7 +81,7 @@ def _input(store, slug: str, company: dict) -> dict:
     }
 
 
-def _build(inputs: dict) -> Graph:
+def _build(inputs: dict, *, public_docs: bool = False) -> Graph:
     graph: Graph = {"nodes": [], "links": [], "passages": []}
     known: set[str] = set()
 
@@ -181,7 +183,8 @@ def _build(inputs: dict) -> Graph:
 
     for name, content in inputs["documents"]:
         key = f"doc:{name}"
-        for section in docindex.outline(content, name)[:12]:
+        sections = docindex.outline(content, name)
+        for section in sections if public_docs else sections[:12]:
             # Keep source units short enough to include several related passages in a prompt.
             for offset, start in enumerate(range(0, len(section.text), 850)):
                 unit = section.text[start : start + 850]
@@ -193,7 +196,28 @@ def _build(inputs: dict) -> Graph:
                         target = next(iter(targets))
                         if target != key:
                             link(key, target, "references", passage)
+                if public_docs:
+                    for href in dict.fromkeys(_MARKDOWN_LINK.findall(unit)):
+                        target = f"doc:{posixpath.normpath(posixpath.join(posixpath.dirname(name), href))}"
+                        if target in known and target != key:
+                            link(key, target, "references", passage)
     return graph
+
+
+def documentation_graph(sources: list[tuple[str, str]]) -> Graph:
+    """Use the company retrieval graph with only a selected Markdown corpus."""
+    return _build(
+        {
+            "company": "Corparius documentation",
+            "documents": sources,
+            "roles": {},
+            "tasks": [],
+            "memory": [],
+            "plans": [],
+            "runs": [],
+        },
+        public_docs=True,
+    )
 
 
 def snapshot(store, slug: str, company: dict) -> dict:
